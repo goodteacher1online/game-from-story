@@ -2093,6 +2093,16 @@
   <div class="ride-control-bar" id="rideControlBar" role="region" aria-label="탑승 조작 및 내리기 안내">
     <span class="ride-ctrl-info" id="rideCtrlInfo"></span>
     <span class="ride-ctrl-keys" id="rideCtrlKeys"></span>
+    <div class="ride-touch-arrows" id="rideTouchArrows">
+      <button type="button" class="ride-arrow-btn ride-arrow-up" id="btnRideAscend" title="상승 (Space)">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+        <span>상승 ▲</span>
+      </button>
+      <button type="button" class="ride-arrow-btn ride-arrow-down" id="btnRideDescend" title="하강 (C)">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+        <span>하강 ▼</span>
+      </button>
+    </div>
     <button type="button" class="ride-dismount-btn" id="btnRideDismount">내리기 (G)</button>
   </div>
 
@@ -9625,7 +9635,11 @@
     function dismountActiveRide() {
       let res = false;
       if (playerPhysics.skyRide) { endSkyRide(false); res = true; }
-      else if (playerPhysics.ironManAutoLap) { endJetArmorAutoLap(false); res = true; }
+      else {
+          const touchArrows = document.getElementById('rideTouchArrows');
+          if (touchArrows) touchArrows.style.display = 'none';
+        }
+        if (playerPhysics.ironManAutoLap) { endJetArmorAutoLap(false); res = true; }
       else if (typeof activePlaygroundRide !== 'undefined' && activePlaygroundRide) { cancelPlaygroundRide(true); res = true; }
       if (res && typeof triggerHaptic === 'function') triggerHaptic('medium');
       return res;
@@ -13301,7 +13315,7 @@
         // [천공 비행 탈것 물리: Space 홀드 = 고공 상승 / C 또는 Shift 홀드 = 하강]
         if (input.space) {
           sr.alt = Math.min(35.0, (sr.alt || playerRig.position.y) + dt * 10.5);
-        } else if (input.descend || (input.shift && isFlyingMode)) {
+        } else if (input.descend) {
           // [C] 키나 [Shift] 키를 누르고 있으면 초속 8.5m 속도로 시원하고 안전하게 하강
           sr.alt = Math.max(0.5, (sr.alt || playerRig.position.y) - dt * 8.5);
         }
@@ -13434,6 +13448,28 @@
 
       // 하늘 탈것 · 제트 슈트 · 놀이기구 상시 하차 안내 HUD + 상태 배지 갱신
       const isRidingAny = !!(playerPhysics.skyRide || playerPhysics.ironManAutoLap || (typeof activePlaygroundRide !== 'undefined' && activePlaygroundRide));
+      
+      // 우측 세로 액션 패드 스마트 레이블 전환 (비행 중: 점프->상승 ▲, 심호흡->하강 ▼)
+      const btnTJump = document.getElementById('btnTouchJump');
+      const btnTBreath = document.getElementById('btnTouchBreath');
+      if (btnTJump && btnTBreath) {
+        if (playerPhysics.skyRide) {
+          const lJump = btnTJump.querySelector('.touch-pad-label');
+          if (lJump) lJump.textContent = '상승 ▲';
+          const lBreath = btnTBreath.querySelector('.touch-pad-label');
+          if (lBreath) lBreath.textContent = '하강 ▼';
+          btnTJump.style.borderColor = '#0284c7';
+          btnTBreath.style.borderColor = '#d97706';
+        } else {
+          const lJump = btnTJump.querySelector('.touch-pad-label');
+          if (lJump) lJump.textContent = '점프';
+          const lBreath = btnTBreath.querySelector('.touch-pad-label');
+          if (lBreath) lBreath.textContent = '심호흡';
+          btnTJump.style.borderColor = '#d4d4d8';
+          btnTBreath.style.borderColor = '#d4d4d8';
+        }
+      }
+
       const rideBarEl = document.getElementById('rideControlBar');
       const rideInfoEl = document.getElementById('rideCtrlInfo');
       const rideKeysEl = document.getElementById('rideCtrlKeys');
@@ -13442,11 +13478,45 @@
         btnDismount.dataset.bound = '1';
         btnDismount.addEventListener('click', () => dismountActiveRide());
       }
+      
+      // 모바일/태블릿 및 PC 마우스용 비행 상승(▲) / 하강(▼) 화살표 연속 입력 바인딩
+      const btnAscend = document.getElementById('btnRideAscend');
+      if (btnAscend && !btnAscend.dataset.bound) {
+        btnAscend.dataset.bound = '1';
+        const startAscend = (e) => { e.preventDefault(); input.space = true; if (playerPhysics.skyRide) doJump(); };
+        const endAscend = (e) => { e.preventDefault(); input.space = false; };
+        btnAscend.addEventListener('pointerdown', startAscend);
+        btnAscend.addEventListener('pointerup', endAscend);
+        btnAscend.addEventListener('pointercancel', endAscend);
+        btnAscend.addEventListener('pointerleave', endAscend);
+      }
+
+      const btnDescend = document.getElementById('btnRideDescend');
+      if (btnDescend && !btnDescend.dataset.bound) {
+        btnDescend.dataset.bound = '1';
+        const startDescend = (e) => {
+          e.preventDefault();
+          input.descend = true;
+          if (playerPhysics.skyRide) {
+            const curAlt = playerPhysics.skyRide.alt || playerRig.position.y;
+            const localG = (typeof getGroundHeight === 'function') ? getGroundHeight(playerRig.position.x, playerRig.position.z, playerRig.position.y) : 0;
+            playerPhysics.skyRide.alt = Math.max(localG + 1.8, curAlt - 3.5);
+            soundJump(false);
+          }
+        };
+        const endDescend = (e) => { e.preventDefault(); input.descend = false; };
+        btnDescend.addEventListener('pointerdown', startDescend);
+        btnDescend.addEventListener('pointerup', endDescend);
+        btnDescend.addEventListener('pointercancel', endDescend);
+        btnDescend.addEventListener('pointerleave', endDescend);
+      }
       if (rideBarEl) {
         if (playerPhysics.skyRide) {
           const sr = playerPhysics.skyRide;
           if (rideInfoEl) rideInfoEl.textContent = `${sr.label} · 고도 ${playerRig.position.y.toFixed(1)}m · ${Math.max(0, sr.timer).toFixed(1)}초`;
-          if (rideKeysEl) rideKeysEl.textContent = '[Space] 상승 · [C/Shift] 하강 · [G] 천공섬 착지';
+          if (rideKeysEl) rideKeysEl.textContent = '[Space/▲] 상승 · [C/▼] 하강 · [G] 천공섬 착지';
+          const touchArrows = document.getElementById('rideTouchArrows');
+          if (touchArrows) touchArrows.style.display = 'inline-flex';
         } else if (playerPhysics.ironManAutoLap) {
           const lap = playerPhysics.ironManAutoLap;
           const pct = Math.min(100, Math.round((lap.traveled / (Math.PI * 2)) * 100));
