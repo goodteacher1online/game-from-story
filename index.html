@@ -225,6 +225,93 @@
       max-width: calc(100vw - 24px);
     }
     .ride-control-bar.active { display: inline-flex; }
+    /* 우측 세로형 스마트폰/패드 전용 상승·하강 컨트롤러 */
+    .ride-touch-arrows {
+      position: fixed;
+      right: 18px;
+      bottom: 216px;
+      z-index: 95;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      pointer-events: auto;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .ride-arrow-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #38bdf8;
+      box-shadow: 0 4px 18px rgba(56, 189, 248, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(10px);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      padding: 0;
+    }
+    .ride-arrow-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: #38bdf8;
+      transition: stroke 0.15s;
+    }
+    .ride-arrow-btn span {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #e0f2fe;
+      line-height: 1;
+      margin-top: 2px;
+    }
+    .ride-arrow-btn:hover {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      transform: scale(1.06);
+    }
+    .ride-arrow-btn:active {
+      transform: scale(0.92);
+      background: #0369a1;
+    }
+    .ride-arrow-down {
+      border-color: #f59e0b;
+      box-shadow: 0 4px 18px rgba(245, 158, 11, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .ride-arrow-down svg {
+      stroke: #fbbf24;
+    }
+    .ride-arrow-down span {
+      color: #fef3c7;
+    }
+    .ride-arrow-down:hover {
+      background: #d97706;
+      border-color: #fcd34d;
+    }
+    .ride-arrow-down:active {
+      background: #b45309;
+    }
+    @media (max-width: 600px) {
+      .ride-touch-arrows {
+        right: 12px;
+        bottom: 180px;
+        gap: 10px;
+      }
+      .ride-arrow-btn {
+        width: 48px;
+        height: 48px;
+      }
+      .ride-arrow-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+      .ride-arrow-btn span {
+        font-size: 9.5px;
+      }
+    }
     .ride-ctrl-info { font-size: 14.5px; font-weight: 800; color: #ffffff; white-space: nowrap; }
     .ride-ctrl-keys { font-size: 13px; font-weight: 700; color: #fde68a; white-space: nowrap; }
     .ride-dismount-btn {
@@ -2093,17 +2180,19 @@
   <div class="ride-control-bar" id="rideControlBar" role="region" aria-label="탑승 조작 및 내리기 안내">
     <span class="ride-ctrl-info" id="rideCtrlInfo"></span>
     <span class="ride-ctrl-keys" id="rideCtrlKeys"></span>
-    <div class="ride-touch-arrows" id="rideTouchArrows">
-      <button type="button" class="ride-arrow-btn ride-arrow-up" id="btnRideAscend" title="상승 (Space)">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-        <span>상승 ▲</span>
-      </button>
-      <button type="button" class="ride-arrow-btn ride-arrow-down" id="btnRideDescend" title="하강 (C)">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
-        <span>하강 ▼</span>
-      </button>
-    </div>
     <button type="button" class="ride-dismount-btn" id="btnRideDismount">내리기 (G)</button>
+  </div>
+
+  <!-- 스마트폰·태블릿용 우측 세로 상승(▲) / 하강(▼) 전용 플로팅 컨트롤러 -->
+  <div class="ride-touch-arrows" id="rideTouchArrows" role="group" aria-label="비행 고도 조작">
+    <button type="button" class="ride-arrow-btn ride-arrow-up" id="btnRideAscend" title="상승 (Space)">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+      <span>상승 ▲</span>
+    </button>
+    <button type="button" class="ride-arrow-btn ride-arrow-down" id="btnRideDescend" title="하강 (C)">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+      <span>하강 ▼</span>
+    </button>
   </div>
 
   <!-- 좌측 상단: Dieter Rams / Nothing Design 클릭형 미션 계측기 -->
@@ -3896,6 +3985,11 @@
     // ============================================================
     const placedBlocks = []; window.placedBlocks = placedBlocks;
     let currentHotbarSlot = 6;
+    Object.defineProperty(window, 'currentHotbarSlot', {
+      get: () => currentHotbarSlot,
+      set: (v) => { currentHotbarSlot = v; },
+      configurable: true
+    });
 
     // 블록 텍스처/재질
     const blockMaterials = {
@@ -7992,6 +8086,27 @@
 
       // 1.5초 후 5개의 털실 매듭이 반짝이는 요정 마법 파티클과 함께 즉시 잔디밭에 리젠!
       setTimeout(() => {
+      if (typeof fearShadows !== 'undefined') {
+        const activeShadowMeshes = [];
+        fearShadows.forEach((fs, fIdx) => {
+          if (!fs.cleared && fs.group && fs.group.visible) {
+            fs.group.traverse(child => {
+              if (child.isMesh) {
+                child.userData = child.userData || {};
+                child.userData.fearShadowIdx = fIdx;
+                activeShadowMeshes.push(child);
+              }
+            });
+          }
+        });
+        const fsHits = raycaster.intersectObjects(activeShadowMeshes, false);
+        if (fsHits.length > 0 && fsHits[0].distance < 24) {
+          const sIdx = fsHits[0].object.userData?.fearShadowIdx;
+          if (typeof sIdx === 'number') {
+            return { type: 'fearShadow', index: sIdx };
+          }
+        }
+      }
         if (typeof worryThreads !== 'undefined') {
           worryThreads.forEach((wt, idx) => {
             wt.cleared = false;
@@ -9719,6 +9834,8 @@
       playerPhysics.isGrounded = false;
       soundObbyGoal();
       createMagicImpact(playerRig.position, meta.color);
+      const touchArrows = document.getElementById('rideTouchArrows');
+      if (touchArrows) touchArrows.style.display = 'flex';
       window.addMindScore(80, `${meta.label} 하늘 비행!`);
       if (kind === 'ufo') {
         showPlayerBubble('🛸 “초고속 UFO 워프 가동! ([G] 내리기)”');
@@ -9737,6 +9854,8 @@
 
     function endSkyRide(completed = false) {
       if (!playerPhysics.skyRide) return;
+      const touchArrows = document.getElementById('rideTouchArrows');
+      if (touchArrows) touchArrows.style.display = 'none';
       const metaLabel = playerPhysics.skyRide.label;
       playerPhysics.skyRide = null;
       hideAllSkyRideMeshes();
@@ -10624,6 +10743,43 @@
         }
         else if (hit?.type === 'lhElevator') {
           window.rideLighthouseElevator();
+        }
+        else if (hit?.type === 'fearShadow') {
+          // 어둠 먹구름 상자를 클릭(터치)했을 때 곡괭이/별빛으로 즉시 정화 및 박살!
+          const fs = fearShadows[hit.index];
+          if (fs && !fs.cleared) {
+            fs.cleared = true;
+            fs.group.visible = false;
+            fs.respawnTimer = 0;
+            triggerArmSwing(fs.group.position.x, fs.group.position.z);
+            soundBlockMine();
+            createMagicImpact(fs.group.position, 0xfbbf24);
+            state.mission.fear = Math.min(fearShadows.length, (state.mission.fear || 0) + 1);
+            window.addMindScore(40, '어둠 그림자 정화');
+            saveProgress();
+            renderStoryMissionTracker();
+            const left = fearShadows.filter(x => !x.cleared).length;
+            if (left === 0 || state.mission.fear >= fearShadows.length) {
+              triggerFearLighthouseCelebration();
+              window.addMindScore(300, '✨ 수호 등대 올 클리어!');
+              if (!state.quests.fear) {
+                checkQuestCollect('fear', '용기의 등대 수정 획득', `등대 주변 어둠 그림자 ${fearShadows.length}개를 마음 곡괭이와 별빛으로 모두 밝혔습니다!`);
+              }
+              showToast('✨ <b>[안전 등대 점등!]</b> 마음 곡괭이로 어둠 상자를 부수니 밝은 희망이 솟아납니다! (+300점)');
+              if (fearRespawnTimeout) clearTimeout(fearRespawnTimeout);
+              fearRespawnTimeout = setTimeout(() => {
+                fearRespawnTimeout = null;
+                resetFearLighthouseVisuals(true);
+                fearShadows.forEach(s => { s.cleared = false; s.group.visible = true; s.respawnTimer = 0; createMagicImpact(s.group.position, '#a855f7'); });
+                state.mission.fear = 0;
+                saveProgress();
+                renderStoryMissionTracker();
+                showToast('👻 <b>어둠 그림자가 다시 나타났습니다!</b> 계속해서 마음 곡괭이로 깨부수어보세요.');
+              }, 7800);
+            } else {
+              showToast(`⛏️✨ <b>어둠 상자 격파! (${state.mission.fear}/${fearShadows.length})</b> (+40점)`);
+            }
+          }
         }
         else if (hit?.type === 'worryThread') {
           // 마우스 클릭 또는 화면 터치로 털실 매듭 풀기!
@@ -12704,7 +12860,13 @@
         trackCoins.forEach(tc => {
           if (tc.cleared) {
             tc.respawnTimer += dt;
-            if (tc.respawnTimer > 15.0) { tc.cleared = false; tc.mesh.visible = true; tc.respawnTimer = 0; }
+            // 트랙 코인도 2.5초 초고속 리스폰으로 사라지면 바로바로 채워짐!
+            if (tc.respawnTimer > 2.5) {
+              tc.cleared = false;
+              tc.mesh.visible = true;
+              tc.respawnTimer = 0;
+              createMagicImpact(tc.mesh.position, '#fde047');
+            }
             return;
           }
           tc.mesh.rotation.y += dt * 3.0;
@@ -12724,7 +12886,7 @@
         allPickups.forEach(pi => {
           if (pi.cleared) {
             pi.respawnTimer += dt;
-            const respawnSec = (pi.kind === 'jetarmor') ? 7.5 : (SKY_RIDE_META[pi.kind] ? 10.0 : 12.0);
+            const respawnSec = (pi.kind === 'jetarmor') ? 4.5 : (SKY_RIDE_META[pi.kind] ? 5.0 : 3.5);
             if (pi.respawnTimer > respawnSec) {
               if (pi.relocateOnRespawn) {
                 const nSpot = (pi.kind === 'jetarmor' || pi.parentGroup === runningTrackGroup)
@@ -13818,7 +13980,7 @@
           if (rideInfoEl) rideInfoEl.textContent = `${sr.label} · 고도 ${playerRig.position.y.toFixed(1)}m · ${Math.max(0, sr.timer).toFixed(1)}초`;
           if (rideKeysEl) rideKeysEl.textContent = '[Space/▲] 상승 · [C/▼] 하강 · [G] 천공섬 착지';
           const touchArrows = document.getElementById('rideTouchArrows');
-          if (touchArrows) touchArrows.style.display = 'inline-flex';
+          if (touchArrows) touchArrows.style.display = 'flex';
         } else if (playerPhysics.ironManAutoLap) {
           const lap = playerPhysics.ironManAutoLap;
           const pct = Math.min(100, Math.round((lap.traveled / (Math.PI * 2)) * 100));
@@ -14064,21 +14226,22 @@
             showToast(sg.isSkyGem ? '💎✨ <b>[천공의 보석 획득!]</b> 신비로운 천공섬의 보석을 모았습니다! (+60점)' : '⭐ 마음 조각을 모았습니다! (+40점)');
             saveProgress();
 
-            // [외곽 트랙 보석 & 천공섬 보석 무한 리스폰]: 아머로 트랙을 계속 돌아도 10초 뒤 무한 재생성!
+            // [천공섬 보석 화수분 & 외곽 트랙 보석 초고속 즉시 리스폰]
+            // 천공섬 보석은 마르지 않는 샘물(화수분)처럼 2.2초 만에 퐁퐁 피어나고, 트랙 보석은 질주 시 2.5초 만에 바로바로 채워짐!
             if (sg.isTrackGem || sg.isSkyGem) {
-              const respawnDelay = sg.isTrackGem ? 10000 : 12000;
+              const respawnDelay = sg.isSkyGem ? 2200 : 2500;
               setTimeout(() => {
                 sg.collected = false;
                 sg.mesh.visible = true;
                 sg.mesh.position.set(sg.baseX, sg.baseY, sg.baseZ);
                 sg.mesh.scale.set(0.01, 0.01, 0.01);
-                createMagicImpact(sg.mesh.position, sg.isTrackGem ? '#fbbf24' : '#67e8f9');
+                createMagicImpact(sg.mesh.position, sg.isSkyGem ? '#67e8f9' : '#fbbf24');
                 let popT = 0;
                 const popTimer = setInterval(() => {
-                  popT += 0.1;
+                  popT += 0.15;
                   sg.mesh.scale.setScalar(Math.min(1.0, popT));
                   if (popT >= 1.0) clearInterval(popTimer);
-                }, 30);
+                }, 20);
               }, respawnDelay);
             }
             if (false && sg.isSkyGem) {
@@ -14840,46 +15003,36 @@
         }
       }
 
-      // 🧹 [어둠상자 & 설치 블록 자동 지우개 집기 시스템]
-      // 어둠상자(설치된 블록이나 등대 어둠 먹구름 몬스터) 앞(거리 3.8m 이내)에 서면 저절로 5번 지우개(마음 곡괭이)를 손에 쥠
+      // 🧹 [두려움 등대 어둠 그림자(검은 먹구름 상자) 자동 곡괭이/지우개 전환 시스템]
+      // 일반 감정 블록(기쁨/슬픔/용기/평온)에는 절대 반응하지 않고, 오직 등대 주변 어둠 먹구름 몬스터(fearShadows) 앞에서만 저절로 5번 마음 곡괭이를 손에 쥠!
       window.autoEquipEraserCheckTimer = (window.autoEquipEraserCheckTimer || 0) + dt;
       if (window.autoEquipEraserCheckTimer > 0.25) {
         window.autoEquipEraserCheckTimer = 0;
-        let nearDarkOrBlock = false;
-        const px = playerRig.position.x;
-        const py = playerRig.position.y;
-        const pz = playerRig.position.z;
+        let nearFearShadow = false;
 
-        // 1) 설치된 블록(상자) 근처인지 검사 (거리 3.5m 이내)
-        if (typeof placedBlocks !== 'undefined' && placedBlocks.length > 0) {
-          for (let i = 0; i < placedBlocks.length; i++) {
-            const pb = placedBlocks[i];
-            const dist = Math.hypot(pb.x - px, pb.z - pz);
-            if (dist < 3.5 && Math.abs(pb.y - py) < 2.5) {
-              nearDarkOrBlock = true;
-              break;
-            }
-          }
-        }
-
-        // 2) 등대 어둠 그림자 몬스터(어둠상자 먹구름) 근처인지 검사 (거리 4.8m 이내)
-        if (!nearDarkOrBlock && typeof fearShadows !== 'undefined' && fearShadows.length > 0) {
+        // 오직 등대 어둠 그림자 몬스터(검은 상자 먹구름) 근처인지 검사 (거리 5.0m 이내)
+        if (typeof fearShadows !== 'undefined' && fearShadows.length > 0) {
           for (let i = 0; i < fearShadows.length; i++) {
             const fs = fearShadows[i];
             if (!fs.cleared && fs.group.visible) {
               const fDist = playerRig.position.distanceTo(fs.group.position);
-              if (fDist < 4.8) {
-                nearDarkOrBlock = true;
+              if (fDist < 5.0) {
+                nearFearShadow = true;
                 break;
               }
             }
           }
         }
 
-        // 어둠상자 앞에 도달했을 때 5번 지우개(마음 곡괭이)로 저절로 전환!
-        if (nearDarkOrBlock && currentHotbarSlot !== 5 && !window.userManualSlotOverride) {
+        // 검은 상자(어둠 그림자) 앞에 도달했을 때 5번 마음 곡괭이로 저절로 전환!
+        if (nearFearShadow && currentHotbarSlot !== 5 && !window.userManualSlotOverride) {
+          window.autoEquippedSlotBefore = currentHotbarSlot;
           selectHotbarSlot(5, true);
-          showToast('🧹 <b>[어둠상자 감지!]</b> 지우개(마음 곡괭이)를 저절로 집어들었습니다! 클릭하면 즉시 지워집니다.');
+          showToast('🧹 <b>[어둠 먹구름 상자 감지!]</b> 어둠을 부수는 마음 곡괭이를 저절로 집어들었습니다!');
+        } else if (!nearFearShadow && currentHotbarSlot === 5 && window.autoEquippedSlotBefore && !window.userManualSlotOverride) {
+          // 어둠 상자 구역을 벗어나면 원래 슬롯(예: 6번 별빛 또는 블록)으로 자연스럽게 복귀
+          selectHotbarSlot(window.autoEquippedSlotBefore, true);
+          window.autoEquippedSlotBefore = null;
         }
       }
 
