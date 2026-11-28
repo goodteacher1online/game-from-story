@@ -8411,10 +8411,10 @@
     // 바람에 흔들리는 거대 나무 그림자 실루엣 벽면
     const shadowWallGeom = new THREE.PlaneGeometry(14, 9);
     const shadowWallMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
-    const shadowWall = new THREE.Mesh(shadowWallGeom, shadowWallMat);
+    const shadowWall = new THREE.Mesh(shadowWallGeom, shadowWallMat); shadowWall.visible = false;
     shadowWall.position.set(-52, 4.5, -52);
     shadowWall.rotation.y = Math.PI / 4;
-    worldGroup.add(shadowWall);
+    // worldGroup.add(shadowWall); // 불투명 거대 사각 벽면 제거
 
     // ------------------------------------------------------------------------------
     // [5. 걱정 동화: 로블록스 3D "덕분에" 복셀 글자 조형물]
@@ -10773,7 +10773,7 @@
         lhRoom.material.color.setHex(0xfef08a);
         lhRoom.material.emissive.setHex(0xf59e0b);
         lhRoom.material.emissiveIntensity = 1.6;
-        shadowWall.visible = true;
+        shadowWall.visible = false;
         shadowWallMat.color.setHex(0x1e1b4b);
         shadowWallMat.opacity = 0.25;
         ghostBody.material.color.setHex(0xc084fc);
@@ -10788,7 +10788,7 @@
         lhRoom.material.color.setHex(0xd8b4fe);
         lhRoom.material.emissive.setHex(0xa855f7);
         lhRoom.material.emissiveIntensity = 1.2;
-        shadowWall.visible = true;
+        shadowWall.visible = false;
         shadowWallMat.color.setHex(0x1e1b4b);
         shadowWallMat.opacity = 0.4;
         ghostBody.material.color.setHex(0xc084fc);
