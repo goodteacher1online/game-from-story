@@ -4260,7 +4260,18 @@
       nose.position.set(0, 0.48, 0.43);
 
       const tail = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1), bMat); tail.position.set(0, 0.3, -0.32);
-      bg.add(bBody, bHead, earPivot1, earPivot2, e1, e2, nose, tail);
+      
+      // 🥕 토끼 입에 물고 오물오물 씹는 실물 3D 미니 당근 (당근 먹이기 시 활성화)
+      const mouthCarrotGroup = new THREE.Group();
+      mouthCarrotGroup.position.set(0, 0.46, 0.48);
+      const mCarrotCone = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 }));
+      mCarrotCone.rotation.x = Math.PI / 2 + 0.3;
+      const mCarrotLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+      mCarrotLeaf.position.set(0, -0.02, -0.14);
+      mouthCarrotGroup.add(mCarrotCone, mCarrotLeaf);
+      mouthCarrotGroup.visible = false;
+
+      bg.add(bBody, bHead, earPivot1, earPivot2, e1, e2, nose, tail, mouthCarrotGroup);
 
       const react = createAnimalReactionSprite(1.35);
       zooGroup.add(react.sprite);
@@ -4270,6 +4281,7 @@
         group: bg, type: 'bunny', name: bunnyNames[idx],
         baseX: bx, baseZ: bz, phase: idx * 1.5,
         earL: earPivot1, earR: earPivot2, reaction: react,
+        mouthCarrot: mouthCarrotGroup,
         happyTimer: 0, moodTimer: 0, careCount: 0
       });
     });
@@ -4628,7 +4640,8 @@
     beachGroup.add(poolBasin, poolRim);
 
     const parasolColors = [0xef4444, 0x3b82f6];
-    [[-4.5, 0, 4.0], [4.5, 0, 4.0]].forEach(([px, py, pz], idx) => {
+    // 파라솔과 선베드를 카메라 시야(남동쪽 앵글)를 가리지 않도록 풀장 테라스 뒤쪽 북측 외곽으로 이동 배치
+    [[-7.8, 0, -4.5], [7.8, 0, -4.5]].forEach(([px, py, pz], idx) => {
       const paraGroup = new THREE.Group(); paraGroup.position.set(px, 0, pz);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
       pole.position.y = 1.4;
@@ -4641,11 +4654,27 @@
       beachGroup.add(paraGroup);
     });
 
-    const tube1 = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.28, 8, 24), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
-    tube1.rotation.x = Math.PI / 2; tube1.position.set(-2.0, 0.45, -1.0);
-    const tube2 = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.28, 8, 24), new THREE.MeshStandardMaterial({ color: 0xec4899 }));
-    tube2.rotation.x = Math.PI / 2; tube2.position.set(2.2, 0.45, 1.2);
-    beachGroup.add(tube1, tube2);
+    // 풀장 내 둥둥 떠다니는 상호 충돌 반응 튜브들 (노랑, 핑크, 민트)
+    window.poolNpcTubes = [];
+    const poolTubeConfigs = [
+      { color: 0xfbbf24, x: -2.0, z: -1.0, vx: 0.45, vz: -0.35, rotSpd: 0.8 },
+      { color: 0xec4899, x: 2.2, z: 1.2, vx: -0.38, vz: 0.42, rotSpd: -0.7 },
+      { color: 0x2dd4bf, x: 0.0, z: -2.2, vx: 0.32, vz: 0.50, rotSpd: 0.9 }
+    ];
+    poolTubeConfigs.forEach((cfg) => {
+      const tMesh = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.28, 12, 28), new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.35 }));
+      tMesh.rotation.x = Math.PI / 2;
+      tMesh.position.set(cfg.x, 0.45, cfg.z);
+      beachGroup.add(tMesh);
+      window.poolNpcTubes.push({
+        mesh: tMesh,
+        x: cfg.x, z: cfg.z,
+        vx: cfg.vx, vz: cfg.vz,
+        rotSpd: cfg.rotSpd,
+        radius: 0.85,
+        squish: 0
+      });
+    });
 
     const beachSign = makeLandmarkStorySign({
       customGroup: true,
@@ -5001,6 +5030,9 @@
     // 로블록스 스타일 2단/3단 큐브 나무 48그루 (넓은 섬 전역에 풍성하게 배치)
     // 5대 랜드마크 및 각 어트랙션과 나무 간 완전 겹침 방지 세이프티 존
     const safeZones = [
+      { x: -28, z: -36, r: 6.5 },   // 등대 앞 도약 스프링 점프대 보호 구역 (나무 완전 배제)
+      { x: -14, z: 12, r: 5.5 },    // 서쪽 구름 점프대 보호 구역
+      { x: 18, z: -10, r: 5.5 },    // 동쪽 활공 점프대 보호 구역
       { x: 50, z: -8, r: 12.0 },    // 기쁨 트램펄린 광장
       { x: 52, z: 18, r: 11.5 },    // 기쁨 축구장 & 골대
       { x: -36, z: 0, r: 15.5 },    // 슬픔 (치유 호수 & 단상)
@@ -8980,37 +9012,43 @@
       window.addMindScore(70, '🐾 동물 친구들 사랑의 브러싱 돌봄');
     };
 
-    // 2. [달콤 당근 & 신선한 과일 먹이주기] - 오물오물 냠냠 먹방
+    // 2. [실제 당근 건네주기 & 오물오물 먹방] - 인찬이가 당근을 건네고 토끼들이 입에 물고 냠냠
+    window.zooFeedTimer = 0;
     window.interactZooFeed = function() {
       initAudio();
       soundChime(523);
-      setTimeout(() => soundChime(659), 100);
-      setTimeout(() => soundChime(784), 200);
-      setTimeout(() => soundChime(1046), 320);
-      triggerArmSwing(-18, -22);
+      setTimeout(() => soundChime(659), 90);
+      setTimeout(() => soundChime(784), 180);
+      setTimeout(() => soundChime(1046), 280);
+      setTimeout(() => soundChime(1318), 400);
+      
+      window.zooFeedTimer = 5.2; // 5.2초 동안 인찬이 당근 건네기 포즈 & 토끼 당근 씹기
       setHandCareItem('carrot');
 
       window.zooCareCamMode = 'wide';
-      window.zooCareCamTimer = zooCareCamTimer = 4.0;
-      window.zooFollowTimer = zooFollowTimer = 8.5;
+      window.zooCareCamTimer = zooCareCamTimer = 5.0;
+      window.zooFollowTimer = zooFollowTimer = 9.0;
       zooTotalCareCount += 1; window.zooTotalCareCount = zooTotalCareCount;
 
       if (typeof animatedAnimals !== 'undefined') {
-        const feedMessages = ['오물오물!', '냠냠 꿀맛!', '아삭아삭!', '당근 최고!', '배불러요!'];
+        const feedMessages = ['🥕 오물오물 냠냠!', '아삭아삭 꿀맛!', '진짜 당근 최고!', '토끼 신나요!', '배불러요!'];
         animatedAnimals.forEach((a, idx) => {
-          a.actionMode = 'feed'; // 오물오물 고개 끄덕이며 먹는 반응
-          a.happyTimer = 8.0;
-          a.somersaultProgress = -1; // 텀블링 없음
+          a.actionMode = 'feed';
+          a.happyTimer = 8.5;
+          a.somersaultProgress = -1;
           a.careCount = (a.careCount || 0) + 1;
+          if (a.mouthCarrot) {
+            a.mouthCarrot.visible = true;
+          }
           const wp = new THREE.Vector3();
           a.group.getWorldPosition(wp);
           setTimeout(() => {
             createMagicImpact(wp.clone().add(new THREE.Vector3(0, 0.45, 0)), '#f97316');
             createMagicImpact(wp.clone().add(new THREE.Vector3(0, 0.8, 0)), '#facc15');
             if (typeof setAnimalMood === 'function') {
-              setAnimalMood(a, '🥕', feedMessages[idx % feedMessages.length], 'rgba(234, 88, 12, 0.92)', '#fef08a', 4.0);
+              setAnimalMood(a, '🥕', feedMessages[idx % feedMessages.length], 'rgba(234, 88, 12, 0.92)', '#fef08a', 4.5);
             }
-          }, idx * 150);
+          }, idx * 140);
         });
       }
       createMagicImpact(playerRig.position.clone().add(new THREE.Vector3(0, 0.8, 0)), '#facc15');
@@ -9152,23 +9190,83 @@
       window.addMindScore(80, '🍩 치유의 도넛 튜브 물놀이');
     };
 
+    // 🌊 [초대형 몰보라 대폭발 파티클 풀 & 다이내믹 시네마틱]
+    window.waterMegaSplashes = [];
+    window.beachSplashCamTimer = 0;
+
+    function spawnMegaWaterSplash(cx, cz) {
+      const splashColors = [0x38bdf8, 0x0284c7, 0x0ea5e9, 0x7dd3fc, 0xbae6fd, 0xffffff];
+      for (let i = 0; i < 280; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 4.0 + Math.random() * 16.0;
+        const col = splashColors[Math.floor(Math.random() * splashColors.length)];
+        const sz = 0.12 + Math.random() * 0.28;
+        const dropGeo = new THREE.DodecahedronGeometry(sz);
+        const dropMat = new THREE.MeshStandardMaterial({
+          color: col,
+          roughness: 0.1,
+          metalness: 0.2,
+          transparent: true,
+          opacity: 0.95
+        });
+        const drop = new THREE.Mesh(dropGeo, dropMat);
+        drop.position.set(cx + Math.cos(ang) * 0.6, 0.5 + Math.random() * 0.6, cz + Math.sin(ang) * 0.6);
+        worldGroup.add(drop);
+        window.waterMegaSplashes.push({
+          mesh: drop,
+          vx: Math.cos(ang) * spd * (0.4 + Math.random() * 0.8),
+          vy: 8.0 + Math.random() * 18.0,
+          vz: Math.sin(ang) * spd * (0.4 + Math.random() * 0.8),
+          rotX: (Math.random() - 0.5) * 12.0,
+          rotY: (Math.random() - 0.5) * 12.0,
+          gravity: 24.0,
+          life: 2.2 + Math.random() * 1.2
+        });
+      }
+    }
+
     window.interactBeachSplash = function() {
       initAudio();
       soundJump(true);
-      // 강력한 폭포수급 다중 파동 링 생성
-      for (let i = 0; i < 4; i++) {
-        setTimeout(() => createSadRipple(-48 + (Math.random() - 0.5) * 1.5, -22 + (Math.random() - 0.5) * 1.5), i * 110);
-      }
-      // 시원한 물보라 대폭발 이펙트 (하늘 높이 솟구치는 3단 물폭탄 임팩트)
-      playerPhysics.velY = 12.0;
+      window.beachSplashCamTimer = 3.6; // 역동적인 시네마틱 트래킹
+
+      // 1. 초대형 고공 점프 (18.5m 슈퍼 하이지점프)
+      playerPhysics.velY = 18.5;
       playerPhysics.isGrounded = false;
+
+      // 2. 8단 초대형 물결 파동 링 생성
+      for (let i = 0; i < 8; i++) {
+        setTimeout(() => {
+          createSadRipple(-48 + (Math.random() - 0.5) * 2.2, -22 + (Math.random() - 0.5) * 2.2);
+        }, i * 75);
+      }
+
+      // 3. 280개 3D 물방울 파티클 폭발
+      spawnMegaWaterSplash(-48, -22);
+
+      // 4. 5단계 폭포수급 매직 임팩트
       createMagicImpact(new THREE.Vector3(-48, 0.8, -22), '#38bdf8');
-      setTimeout(() => createMagicImpact(new THREE.Vector3(-48, 2.4, -22), '#0284c7'), 120);
-      setTimeout(() => createMagicImpact(new THREE.Vector3(-48, 3.8, -22), '#bae6fd'), 240);
-      spawnConfetti(new THREE.Vector3(-48, 2.5, -22));
-      showPlayerBubble('🏖️ “첨벙! 시원한 초대형 물보라 대폭발! 모든 걱정과 더위가 싹 날아가!”');
-      showToast('🏖️ <b>[초대형 물보라 대폭발 힐링!]</b> 3단 물폭탄과 시원한 물줄기가 솟구쳤습니다! (+80점)');
-      window.addMindScore(80, '🏖️ 물놀이 풀장 초대형 물보라 점프');
+      setTimeout(() => createMagicImpact(new THREE.Vector3(-48, 3.2, -22), '#0284c7'), 100);
+      setTimeout(() => createMagicImpact(new THREE.Vector3(-48, 6.0, -22), '#38bdf8'), 200);
+      setTimeout(() => createMagicImpact(new THREE.Vector3(-48, 9.5, -22), '#bae6fd'), 320);
+      setTimeout(() => createMagicImpact(new THREE.Vector3(-48, 12.8, -22), '#ffffff'), 460);
+
+      // 5. 풀장 NPC 튜브들 충격파로 사방으로 밀려남
+      if (window.poolNpcTubes) {
+        window.poolNpcTubes.forEach((nt) => {
+          const dx = nt.x - 0;
+          const dz = nt.z - 0;
+          const dist = Math.hypot(dx, dz) || 1.0;
+          nt.vx += (dx / dist) * 3.5;
+          nt.vz += (dz / dist) * 3.5;
+          nt.squish = 1.0;
+        });
+      }
+
+      spawnConfetti(new THREE.Vector3(-48, 4.5, -22));
+      showPlayerBubble('🌊 “와아아아!! 엄청난 초대형 물보라 대폭발!! 세상에서 가장 시원해!!”');
+      showToast('🌊 <b>[초특급 물보라 대·대·대폭발!!]</b> 18.5m 고공 점프와 화려한 3D 물줄기 폭포수가 터져 나왔습니다! (+120점)');
+      window.addMindScore(120, '🌊 풀장 초특급 물보라 대대대폭발');
     };
 
     window.kickOrResetSoccerBall = function() {
@@ -11400,13 +11498,11 @@
         zoo: {
           color: '#22c55e',
           t: '🐾 숲속 아기 동물원 · 행복 감정 돌봄 센터',
-          d: '귀여운 토끼, 아기곰, 펭귄에게 빗질해주고, 당근을 먹이고, 신나게 춤추며 품에 꼬옥 안아주세요!',
-          actText: '✨ 빗질 & 쓰다듬기 (G)',
-          actFn: () => window.interactZooPet(),
+          d: '귀여운 아기 토끼들에게 진짜 싱싱한 당근을 건네주고, 신나는 놀이 & 댄스 파티를 즐겨보세요!',
+          actText: '🥕 당근 먹이주기 (G)',
+          actFn: () => window.interactZooFeed(),
           extraBtns: [
-            { text: '🥕 당근 먹이주기', class: 'zp-btn secondary', fn: () => window.interactZooFeed() },
-            { text: '🎉 놀이 & 댄스 파티', class: 'zp-btn secondary', fn: () => window.interactZooPlay() },
-            { text: '🤗 품에 안아주기', class: 'zp-btn secondary', fn: () => window.interactZooCuddle() }
+            { text: '🎉 놀이 & 댄스 파티', class: 'zp-btn secondary', fn: () => window.interactZooPlay() }
           ]
         },
         garden: { color: '#f43f5e', t: '치유의 유리온실 식물원', d: '무지개 빛 꽃향기를 깊게 들이마시며 편안하게 숨을 고르고 가벼운 발걸음을 얻어보세요.', actText: '꽃향기 치유 호흡 (G)', actFn: () => window.interactGardenBloom() },
@@ -11491,7 +11587,8 @@
     const bouncePadPositions = [
       { x: -14, y: 0.1, z: 12, label: '서쪽 구름 점프대' },
       { x: 18, y: 0.1, z: -10, label: '동쪽 섬 활공 점프대' },
-      { x: -25, y: 4.1, z: -40, label: '하늘섬 도약 스프링' },
+      // 나무에 꽂히지 않도록 등대 앞 탁 트인 넓은 공터 평지로 안전 재배치 (-28.0, 4.1, -36.0)
+      { x: -28, y: 4.1, z: -36, label: '하늘섬 도약 스프링' },
       { x: 12, y: 0.1, z: 28, label: '남쪽 정원 트램펄린' }
     ];
 
@@ -11627,10 +11724,11 @@
     const trackGemAngles = [0.15, 0.52, 0.94, 1.32, 1.75, 2.15, 2.55, 2.95, 3.35, 3.75, 4.15, 4.55, 4.95, 5.35, 5.75, 6.10];
     const trackGemCoords = trackGemAngles.map((ang, i) => {
       // 3개 레인에 골고루 지그재그 랜덤 배치 (반경 89.5m ~ 93.5m)
+      // 아머 비행 고도(2.85m)에 맞춰 높이를 2.65m로 설정하여 비행 중 시원하게 수집되도록 함
       const r = 91.5 + ((i % 3) - 1) * 1.8;
       const gx = Number((Math.cos(ang) * r).toFixed(1));
       const gz = Number((Math.sin(ang) * r).toFixed(1));
-      return [gx, 1.45, gz];
+      return [gx, 2.65, gz];
     });
 
     // 18. 천공의 군도 (8대 부유섬) 정상에 즐비하게 놓인 신비로운 별무리 보석들
@@ -11727,6 +11825,7 @@
 
       const wasCollected = Array.isArray(state.collectedGemIds) && state.collectedGemIds.includes(idx);
       starMesh.visible = !wasCollected;
+      const isTrackGem = Math.hypot(coord[0], coord[2]) > 80.0;
       stardustGems.push({
         mesh: starMesh,
         collected: wasCollected,
@@ -11734,6 +11833,7 @@
         baseZ: coord[2],
         baseY: coord[1],
         isSkyGem,
+        isTrackGem,
         island: nearestIsland,
         relY: nearestIsland ? (coord[1] - nearestIsland.topY) : 0,
         phase: idx * 0.7
@@ -12945,12 +13045,18 @@
                 anim.earR.rotation.z = -Math.sin(time * 14.0) * 0.35;
               }
             } else if (aMode === 'feed') {
-              // 🥕 먹이주기: 제자리에 얌전히 앉아 고개를 끄덕거리며 당근을 오물오물 씹는 귀여운 먹방
+              // 🥕 먹이주기: 입에 문 당근을 오물오물 씹고 고개를 끄덕이는 초리얼 먹방 애니메이션
               anim.group.position.y = 0;
-              anim.group.rotation.x = Math.sin(time * 8.0 + anim.phase) * 0.12; // 냠냠 고개 끄덕임
+              const chew = Math.sin(time * 16.0 + anim.phase);
+              anim.group.rotation.x = chew * 0.14; // 빠른 냠냠 오물오물 모션
+              if (anim.mouthCarrot) {
+                anim.mouthCarrot.visible = (typeof window.zooFeedTimer === 'number' && window.zooFeedTimer > 0);
+                anim.mouthCarrot.position.y = 0.46 + chew * 0.025;
+                anim.mouthCarrot.rotation.z = Math.sin(time * 16.0) * 0.18;
+              }
               if (anim.earL && anim.earR) {
-                anim.earL.rotation.x = 0.22 + Math.sin(time * 8.0) * 0.08;
-                anim.earR.rotation.x = 0.22 + Math.sin(time * 8.0) * 0.08;
+                anim.earL.rotation.x = 0.22 + chew * 0.12;
+                anim.earR.rotation.x = 0.22 + chew * 0.12;
               }
             } else if (aMode === 'pet') {
               // ✨ 빗질 & 쓰다듬기: 눈을 가늘게 뜨고 기분 좋아서 몸을 살살 비비며 살랑살랑 부드럽게 흔들림
@@ -13138,6 +13244,111 @@
         const sr = sadRipples[i]; sr.life -= dt * 0.55; sr.scale += dt * 9.0;
         sr.mesh.scale.setScalar(sr.scale); sr.mesh.material.opacity = Math.max(0, sr.life);
         if (sr.life <= 0) { worldGroup.remove(sr.mesh); sadRipples.splice(i, 1); }
+      }
+
+      // 🌊 [초대형 물보라 3D 물방울 파티클 시뮬레이션]
+      if (window.waterMegaSplashes && window.waterMegaSplashes.length > 0) {
+        for (let i = window.waterMegaSplashes.length - 1; i >= 0; i--) {
+          const sp = window.waterMegaSplashes[i];
+          sp.life -= dt;
+          sp.vy -= sp.gravity * dt;
+          sp.mesh.position.x += sp.vx * dt;
+          sp.mesh.position.y += sp.vy * dt;
+          sp.mesh.position.z += sp.vz * dt;
+          sp.mesh.rotation.x += sp.rotX * dt;
+          sp.mesh.rotation.y += sp.rotY * dt;
+
+          if (sp.mesh.position.y <= 0.42 && sp.vy < 0) {
+            sp.mesh.position.y = 0.42;
+            sp.vy = -sp.vy * 0.38;
+            sp.vx *= 0.65;
+            sp.vz *= 0.65;
+            if (Math.random() < 0.15) createSadRipple(sp.mesh.position.x, sp.mesh.position.z);
+          }
+
+          sp.mesh.material.opacity = Math.max(0, sp.life / 2.2);
+          if (sp.life <= 0 || sp.mesh.position.y < -1.0) {
+            worldGroup.remove(sp.mesh);
+            if (sp.mesh.geometry) sp.mesh.geometry.dispose();
+            if (sp.mesh.material) sp.mesh.material.dispose();
+            window.waterMegaSplashes.splice(i, 1);
+          }
+        }
+      }
+
+      // 🍩 [풀장 NPC 튜브 실시간 물리 이동 & 상호 충돌 & 플레이어 튜브 밀쳐내기]
+      if (window.poolNpcTubes && window.poolNpcTubes.length > 0) {
+        const poolCenter = { x: -48.0, z: -22.0, radius: 4.8 };
+        const isPlayerInTube = (activePlaygroundRide && activePlaygroundRide.type === 'tube');
+        const playerTubePos = isPlayerInTube ? { x: playerRig.position.x - poolCenter.x, z: playerRig.position.z - poolCenter.z } : null;
+
+        window.poolNpcTubes.forEach((t1, idx1) => {
+          t1.x += t1.vx * dt;
+          t1.z += t1.vz * dt;
+          t1.mesh.rotation.z += t1.rotSpd * dt;
+          
+          const bob = Math.sin(time * 3.0 + idx1 * 2.1) * 0.08;
+          t1.mesh.position.set(t1.x, 0.44 + bob, t1.z);
+
+          const dCenter = Math.hypot(t1.x, t1.z);
+          if (dCenter > poolCenter.radius - 0.75) {
+            const normX = t1.x / dCenter;
+            const normZ = t1.z / dCenter;
+            const dot = t1.vx * normX + t1.vz * normZ;
+            t1.vx = (t1.vx - 2 * dot * normX) * 0.85;
+            t1.vz = (t1.vz - 2 * dot * normZ) * 0.85;
+            t1.x = normX * (poolCenter.radius - 0.75);
+            t1.z = normZ * (poolCenter.radius - 0.75);
+          }
+
+          t1.vx = THREE.MathUtils.lerp(t1.vx, Math.sin(time * 0.5 + idx1) * 0.35, dt * 0.5);
+          t1.vz = THREE.MathUtils.lerp(t1.vz, Math.cos(time * 0.5 + idx1) * 0.35, dt * 0.5);
+
+          // 1) NPC 튜브끼리 상호 충돌 검사 & 밀쳐내기 반동 (Elastic Collision)
+          for (let idx2 = idx1 + 1; idx2 < window.poolNpcTubes.length; idx2++) {
+            const t2 = window.poolNpcTubes[idx2];
+            const dx = t2.x - t1.x;
+            const dz = t2.z - t1.z;
+            const dist = Math.hypot(dx, dz);
+            const minDist = (t1.radius + t2.radius) * 0.95;
+            if (dist < minDist && dist > 0.001) {
+              const nx = dx / dist;
+              const nz = dz / dist;
+              const overlap = minDist - dist;
+              t1.x -= nx * overlap * 0.5;
+              t1.z -= nz * overlap * 0.5;
+              t2.x += nx * overlap * 0.5;
+              t2.z += nz * overlap * 0.5;
+              const relVel = (t1.vx - t2.vx) * nx + (t1.vz - t2.vz) * nz;
+              if (relVel > 0) {
+                t1.vx -= nx * relVel * 0.95;
+                t1.vz -= nz * relVel * 0.95;
+                t2.vx += nx * relVel * 0.95;
+                t2.vz += nz * relVel * 0.95;
+                createSadRipple(poolCenter.x + (t1.x + t2.x) * 0.5, poolCenter.z + (t1.z + t2.z) * 0.5);
+              }
+            }
+          }
+
+          // 2) 플레이어가 탄 튜브와의 실시간 물리 충돌 & 밀쳐내기!
+          if (isPlayerInTube && playerTubePos) {
+            const pdx = t1.x - playerTubePos.x;
+            const pdz = t1.z - playerTubePos.z;
+            const pDist = Math.hypot(pdx, pdz);
+            const pMinDist = 1.65;
+            if (pDist < pMinDist && pDist > 0.001) {
+              const pnx = pdx / pDist;
+              const pnz = pdz / pDist;
+              const pOverlap = pMinDist - pDist;
+              t1.x += pnx * pOverlap;
+              t1.z += pnz * pOverlap;
+              t1.vx += pnx * 2.8;
+              t1.vz += pnz * 2.8;
+              createSadRipple(playerRig.position.x + pnx * 0.8, playerRig.position.z + pnz * 0.8);
+              playerRig.rotation.y += (Math.random() - 0.5) * 0.45;
+            }
+          }
+        });
       }
       // 45개 소원 연등 은하수 축제 부드러운 상승 & 밤하늘 흩날림
       for (let i = releasedLanterns.length - 1; i >= 0; i--) {
@@ -13605,6 +13816,20 @@
           torso.rotation.x = 0.12; // 엄마 품 쪽으로 살짝 기대는 포근한 상체 숙임
           torso.position.y = 1.32;
           head.rotation.x = -0.18; // 엄마를 편안하게 올려다보거나 품에 기댐
+        } else if (typeof window.zooFeedTimer === 'number' && window.zooFeedTimer > 0) {
+          // 🥕 [인찬이가 실제 당근을 정성껏 내미는 다정한 먹이주기 3D 포즈]
+          window.zooFeedTimer = Math.max(0, window.zooFeedTimer - dt);
+          rightArm.rotation.set(-1.35, -0.22, -0.15); // 오른팔을 토끼 쪽으로 곧게 뻗어 당근을 건넴
+          leftArm.rotation.set(-0.45, 0.28, 0.18);   // 왼팔은 안정적으로 살짝 앞으로 받침
+          torso.rotation.x = 0.20; // 토끼 눈높이에 맞춰 다정하게 상체를 숙임
+          torso.position.y = 1.30;
+          head.rotation.x = 0.32;  // 당근을 먹는 귀여운 토끼를 흐뭇하게 바라봄
+          if (window.zooFeedTimer <= 0) {
+            if (typeof playerHandCareItem !== 'undefined') playerHandCareItem.visible = false;
+            if (typeof animatedAnimals !== 'undefined') {
+              animatedAnimals.forEach(a => { if (a.mouthCarrot) a.mouthCarrot.visible = false; });
+            }
+          }
         } else if (typeof zooCuddleTimer !== 'undefined' && zooCuddleTimer > 0) {
           // 🤗 [동물 친구 품에 꼬옥 안아주기 3D 포즈]
           leftArm.rotation.set(-1.18, 0.42, 0.45); // 양팔을 앞으로 모아 아기 토끼를 포근히 감싸 안음
@@ -13715,24 +13940,24 @@
           const dY = Math.abs(pPos.y - sg.mesh.position.y);
           const dist3D = pPos.distanceTo(sg.mesh.position);
 
-          // [자석 흡수]: 비행 중(반경 8.5m)뿐만 아니라 천공섬 위 보행 시에도 반경 3.8m 내의 보석을 플레이어 쪽으로 자연스럽게 빨아들임
-          const pullRangeXZ = isFlyingMode ? 8.5 : (sg.isSkyGem ? 4.2 : 2.5);
-          const pullRangeY = isFlyingMode ? 6.0 : 3.0;
+          // [강력한 자석 흡수]: 아머 고속 비행(반경 16.5m, 높이차 9.0m) 시 보석들이 인찬이 품으로 번개처럼 빨려 들어옴!
+          const pullRangeXZ = isFlyingMode ? 16.5 : (sg.isSkyGem ? 4.8 : 3.2);
+          const pullRangeY = isFlyingMode ? 9.0 : 3.8;
 
           if (dXZ < pullRangeXZ && dY < pullRangeY) {
-            const pullSpeed = isFlyingMode ? (dt * 9.5) : (dt * 5.0);
+            const pullSpeed = isFlyingMode ? (dt * 14.5) : (dt * 5.5);
             sg.mesh.position.x += (pPos.x - sg.mesh.position.x) * Math.min(1.0, pullSpeed);
             sg.mesh.position.z += (pPos.z - sg.mesh.position.z) * Math.min(1.0, pullSpeed);
-            sg.mesh.position.y += ((pPos.y + 0.6) - sg.mesh.position.y) * Math.min(1.0, pullSpeed);
+            sg.mesh.position.y += ((pPos.y + 0.5) - sg.mesh.position.y) * Math.min(1.0, pullSpeed);
           }
 
-          // [넉넉한 획득 판정]
-          // - 비행 중: 반경 4.8m 이내 획득
-          // - 천공섬 위 보행: 수평 반경 2.85m 및 수직 높이차 2.6m 이내면 시원하게 획득!
-          // - 일반 지상: 수평 2.4m, 수직 2.2m (충분히 여유로운 획득)
+          // [시원한 획득 판정]
+          // - 아머 비행 중: 수평 반경 8.5m, 높이차 6.0m 내 도달 시 무조건 시원하게 먹힘!
+          // - 천공섬 위 보행: 수평 반경 3.2m 및 수직 높이차 3.0m 이내면 시원하게 획득!
+          // - 일반 지상: 수평 2.6m, 수직 2.4m
           const canPickup = isFlyingMode
-            ? (dXZ < 4.8 && dY < 4.5)
-            : (dXZ < 2.85 && dY < 2.6);
+            ? (dXZ < 8.5 && dY < 6.0)
+            : (dXZ < 3.2 && dY < 3.0);
 
           if (canPickup) {
             sg.collected = true;
@@ -13748,8 +13973,24 @@
             showToast(sg.isSkyGem ? '💎✨ <b>[천공의 보석 획득!]</b> 신비로운 천공섬의 보석을 모았습니다! (+60점)' : '⭐ 마음 조각을 모았습니다! (+40점)');
             saveProgress();
 
-            // [천공섬 보석 무한 리스폰]: 천공섬 보석은 획득 후 12초 뒤 하늘에서 반짝이며 무한 재생성!
-            if (sg.isSkyGem) {
+            // [외곽 트랙 보석 & 천공섬 보석 무한 리스폰]: 아머로 트랙을 계속 돌아도 10초 뒤 무한 재생성!
+            if (sg.isTrackGem || sg.isSkyGem) {
+              const respawnDelay = sg.isTrackGem ? 10000 : 12000;
+              setTimeout(() => {
+                sg.collected = false;
+                sg.mesh.visible = true;
+                sg.mesh.position.set(sg.baseX, sg.baseY, sg.baseZ);
+                sg.mesh.scale.set(0.01, 0.01, 0.01);
+                createMagicImpact(sg.mesh.position, sg.isTrackGem ? '#fbbf24' : '#67e8f9');
+                let popT = 0;
+                const popTimer = setInterval(() => {
+                  popT += 0.1;
+                  sg.mesh.scale.setScalar(Math.min(1.0, popT));
+                  if (popT >= 1.0) clearInterval(popTimer);
+                }, 30);
+              }, respawnDelay);
+            }
+            if (false && sg.isSkyGem) {
               setTimeout(() => {
                 sg.collected = false;
                 sg.mesh.visible = true;
@@ -14098,6 +14339,20 @@
       let targetFov = 50;
       let isCinematicCustomCam = false;
 
+      // 0-0. [물놀이 초대형 물보라 대폭발 시네마틱 카메라 추적]
+      if (typeof window.beachSplashCamTimer === 'number' && window.beachSplashCamTimer > 0) {
+        window.beachSplashCamTimer = Math.max(0, window.beachSplashCamTimer - dt);
+        isCinematicCustomCam = true;
+        const splashElapsed = 3.6 - window.beachSplashCamTimer;
+        const splashTarget = playerRig.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+        camState.targetPos.lerp(splashTarget, 0.22);
+        const camY = 3.2 + Math.min(6.5, playerRig.position.y * 0.45);
+        const splashCamPos = new THREE.Vector3(-48 + Math.cos(splashElapsed * 1.5) * 8.5, camY, -22 + Math.sin(splashElapsed * 1.5) * 8.5);
+        camera.position.lerp(splashCamPos, 0.18);
+        camera.lookAt(camState.targetPos);
+        targetFov = 68;
+      }
+
       // 0. [동물 친구 돌봄 시네마틱 카메라: 품에 안아주기(Cuddle 밀착 앵글) vs 놀이/먹이/빗질(시원한 와이드 파노라마)]
       if (typeof zooCareCamTimer !== 'undefined' && zooCareCamTimer > 0) {
         window.zooCareCamTimer = zooCareCamTimer = Math.max(0, zooCareCamTimer - dt);
@@ -14206,13 +14461,13 @@
           camera.lookAt(camState.targetPos);
           targetFov = 48;
         } else if (rType === 'tube') {
-          // 🍩 치유의 도넛 튜브: 에메랄드 풀장을 시원하게 내려다보는 트로피컬 와이드 앵글
-          const tubeTarget = new THREE.Vector3(-48.0, 1.0, -22.0);
+          // 🍩 치유의 도넛 튜브: 파라솔 등에 전혀 가리지 않는 높은 앵글의 탁 트인 트로피컬 풀장 뷰
+          const tubeTarget = new THREE.Vector3(-48.0, 0.9, -22.0);
           camState.targetPos.lerp(tubeTarget, 0.14);
-          const tubeCamPos = new THREE.Vector3(-42.5, 3.8, -16.5);
+          const tubeCamPos = new THREE.Vector3(-43.5, 6.2, -12.5);
           camera.position.lerp(tubeCamPos, 0.12);
           camera.lookAt(camState.targetPos);
-          targetFov = 55;
+          targetFov = 62;
         } else {
           isCinematicCustomCam = false;
         }
@@ -14491,6 +14746,49 @@
             fp.mesh.material.dispose();
             flowerParticles.splice(i, 1);
           }
+        }
+      }
+
+      // 🧹 [어둠상자 & 설치 블록 자동 지우개 집기 시스템]
+      // 어둠상자(설치된 블록이나 등대 어둠 먹구름 몬스터) 앞(거리 3.8m 이내)에 서면 저절로 5번 지우개(마음 곡괭이)를 손에 쥠
+      window.autoEquipEraserCheckTimer = (window.autoEquipEraserCheckTimer || 0) + dt;
+      if (window.autoEquipEraserCheckTimer > 0.25) {
+        window.autoEquipEraserCheckTimer = 0;
+        let nearDarkOrBlock = false;
+        const px = playerRig.position.x;
+        const py = playerRig.position.y;
+        const pz = playerRig.position.z;
+
+        // 1) 설치된 블록(상자) 근처인지 검사 (거리 3.5m 이내)
+        if (typeof placedBlocks !== 'undefined' && placedBlocks.length > 0) {
+          for (let i = 0; i < placedBlocks.length; i++) {
+            const pb = placedBlocks[i];
+            const dist = Math.hypot(pb.x - px, pb.z - pz);
+            if (dist < 3.5 && Math.abs(pb.y - py) < 2.5) {
+              nearDarkOrBlock = true;
+              break;
+            }
+          }
+        }
+
+        // 2) 등대 어둠 그림자 몬스터(어둠상자 먹구름) 근처인지 검사 (거리 4.8m 이내)
+        if (!nearDarkOrBlock && typeof fearShadows !== 'undefined' && fearShadows.length > 0) {
+          for (let i = 0; i < fearShadows.length; i++) {
+            const fs = fearShadows[i];
+            if (!fs.cleared && fs.group.visible) {
+              const fDist = playerRig.position.distanceTo(fs.group.position);
+              if (fDist < 4.8) {
+                nearDarkOrBlock = true;
+                break;
+              }
+            }
+          }
+        }
+
+        // 어둠상자 앞에 도달했을 때 5번 지우개(마음 곡괭이)로 저절로 전환!
+        if (nearDarkOrBlock && currentHotbarSlot !== 5 && !window.userManualSlotOverride) {
+          selectHotbarSlot(5, true);
+          showToast('🧹 <b>[어둠상자 감지!]</b> 지우개(마음 곡괭이)를 저절로 집어들었습니다! 클릭하면 즉시 지워집니다.');
         }
       }
 
