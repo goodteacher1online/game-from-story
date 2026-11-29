@@ -312,6 +312,23 @@
         font-size: 9.5px;
       }
     }
+    .ride-timer-wrap {
+      width: 130px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      overflow: hidden;
+      display: none;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+    }
+    .ride-timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #38bdf8, #facc15, #f43f5e);
+      border-radius: 999px;
+      transition: width 0.1s linear, background 0.3s;
+    }
     .ride-ctrl-info { font-size: 14.5px; font-weight: 800; color: #ffffff; white-space: nowrap; }
     .ride-ctrl-keys { font-size: 13px; font-weight: 700; color: #fde68a; white-space: nowrap; }
     .ride-dismount-btn {
@@ -2179,6 +2196,9 @@
   <div class="track-status-pill" id="trackStatusPill"></div>
   <div class="ride-control-bar" id="rideControlBar" role="region" aria-label="탑승 조작 및 내리기 안내">
     <span class="ride-ctrl-info" id="rideCtrlInfo"></span>
+    <div class="ride-timer-wrap" id="rideTimerWrap" title="남은 탑승 시간">
+      <div class="ride-timer-fill" id="rideTimerFill"></div>
+    </div>
     <span class="ride-ctrl-keys" id="rideCtrlKeys"></span>
     <button type="button" class="ride-dismount-btn" id="btnRideDismount">내리기 (G)</button>
   </div>
@@ -6422,11 +6442,11 @@
     // 7) 🍩 치유의 도넛 튜브 (워터파크 풀장 전용 튜브 탑승 아이템)
     const playerTubeMesh = new THREE.Group();
     const tubeTorusMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
+      color: 0xfbbf24,
       roughness: 0.15,
       metalness: 0.1,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.25
+      emissive: 0xd97706,
+      emissiveIntensity: 0.28
     });
     const tubeTorus = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.35, 12, 32), tubeTorusMat);
     tubeTorus.rotation.x = Math.PI / 2;
@@ -8918,15 +8938,22 @@
     // ------------------------------------------------------------------------------
     // [10. 놀이터 기구 직접 타기(미끄럼틀·시소·그네) & 독서대 의자 앉기 인터랙션]
     // ------------------------------------------------------------------------------
-    let activePlaygroundRide = null; // { type: 'slide' | 'seesaw' | 'swing' | 'chair' | 'tube', timer: 0, elapsed: 0, lastSign: 1 }
+    let activePlaygroundRide = null;
+Object.defineProperty(window, 'activePlaygroundRide', {
+  get: () => activePlaygroundRide,
+  configurable: true
+}); // { type: 'slide' | 'seesaw' | 'swing' | 'chair' | 'tube', timer: 0, elapsed: 0, lastSign: 1 }
 
+    window.cancelPlaygroundRide = cancelPlaygroundRide;
     function cancelPlaygroundRide(showMsg = false) {
       if (!activePlaygroundRide) return;
       if (activePlaygroundRide.type === 'tube' && window.poolNpcTubes && window.poolNpcTubes.length > 0) {
-        const boardedTube = window.poolNpcTubes[0];
-        boardedTube.mesh.visible = true; // 내리면 원래 풀장 튜브가 내린 위치에 그대로 복귀
+        const bIdx = (typeof activePlaygroundRide.boardedIdx === 'number') ? activePlaygroundRide.boardedIdx : 0;
+        const boardedTube = window.poolNpcTubes[bIdx] || window.poolNpcTubes[0];
+        boardedTube.mesh.visible = true; // 내리면 원래 풀장 튜브가 내린 위치에 색상 그대로 유지 복귀
         boardedTube.x = playerRig.position.x - (-48.0);
         boardedTube.z = playerRig.position.z - (-22.0);
+        createSadRipple(playerRig.position.x, playerRig.position.z);
       }
       activePlaygroundRide = null;
       // 놀이기구/튜브에서 내리면 즉시 다른 안내창이 다시 뜰 수 있도록 억제 상태 해제
@@ -9295,15 +9322,38 @@
       initAudio();
       soundJump(true);
       if (typeof cancelPlaygroundRide === 'function') cancelPlaygroundRide();
-      if (playerPhysics.ironManAutoLap) endJetArmorAutoLap(false);
+      if (window.playerPhysics && window.playerPhysics.ironManAutoLap) endJetArmorAutoLap(false);
 
-      // 풀장에 있는 튜브 중 하나(첫 번째 튜브)를 플레이어가 직접 탑승!
+      // 풀장에 있는 튜브 중 플레이어와 가장 가까운 튜브를 탑승하고 고유 색상(노랑/핑크/민트)을 100% 그대로 계승!
       let rideStartX = -48.0, rideStartZ = -22.0;
+      let targetTube = null;
+      let boardedIdx = 0;
       if (window.poolNpcTubes && window.poolNpcTubes.length > 0) {
-        const boardedTube = window.poolNpcTubes[0];
-        boardedTube.mesh.visible = false; // 탑승한 튜브는 숨기고 인찬이 몸의 튜브로 일체화
-        rideStartX = -48.0 + boardedTube.x;
-        rideStartZ = -22.0 + boardedTube.z;
+        let minDist = 999;
+        window.poolNpcTubes.forEach((t, idx) => {
+          if (t.mesh.visible) {
+            const worldTubeX = -48.0 + t.x;
+            const worldTubeZ = -22.0 + t.z;
+            const d = Math.hypot(playerRig.position.x - worldTubeX, playerRig.position.z - worldTubeZ);
+            if (d < minDist) {
+              minDist = d;
+              targetTube = t;
+              boardedIdx = idx;
+            }
+          }
+        });
+        if (!targetTube) targetTube = window.poolNpcTubes[0];
+        targetTube.mesh.visible = false; // 탑승한 튜브만 숨기고 플레이어 튜브로 변신
+        rideStartX = -48.0 + targetTube.x;
+        rideStartZ = -22.0 + targetTube.z;
+
+        // 튜브의 원래 고유 색상 및 발광색을 플레이어 튜브에 1:1 완벽 반영!
+        if (targetTube.mesh && targetTube.mesh.material) {
+          const origColor = targetTube.mesh.material.color.getHex();
+          tubeTorusMat.color.setHex(origColor);
+          tubeTorusMat.emissive.setHex(origColor);
+          tubeTorusMat.emissiveIntensity = 0.32;
+        }
       }
 
       // 자유 조종 튜브 (시간 무제한 또는 180초 여유, 방향키/조이스틱으로 직접 운전!)
@@ -9315,7 +9365,9 @@
         posZ: rideStartZ,
         velX: 0,
         velZ: 0,
-        angle: playerRig.rotation.y
+        angle: playerRig.rotation.y,
+        boardedIdx: boardedIdx,
+        paddleTimer: 0
       };
       if (typeof playerTubeMesh !== 'undefined') playerTubeMesh.visible = true;
       playerRig.position.set(rideStartX, 0.42, rideStartZ);
@@ -9333,6 +9385,28 @@
     // 🌊 [초대형 몰보라 대폭발 파티클 풀 & 다이내믹 시네마틱]
     window.waterMegaSplashes = [];
     window.beachSplashCamTimer = 0;
+
+        // 💦 튜브 탑승 시 시원하게 튀는 미니 물방울 스프레이 풀
+    function spawnMiniWaterSpray(x, z) {
+      if (!window.waterMegaSplashes) window.waterMegaSplashes = [];
+      if (window.waterMegaSplashes.length > 300) return;
+      const sprayMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.85 });
+      for (let i = 0; i < 3; i++) {
+        const drop = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12), sprayMat);
+        drop.position.set(x + (Math.random() - 0.5) * 0.8, 0.42, z + (Math.random() - 0.5) * 0.8);
+        worldGroup.add(drop);
+        window.waterMegaSplashes.push({
+          mesh: drop,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: 2.2 + Math.random() * 3.2,
+          vz: (Math.random() - 0.5) * 2.2,
+          rotX: Math.random() * 5,
+          rotY: Math.random() * 5,
+          gravity: 9.8,
+          life: 0.55
+        });
+      }
+    }
 
     function spawnMegaWaterSplash(cx, cz) {
       const splashColors = [0x38bdf8, 0x0284c7, 0x0ea5e9, 0x7dd3fc, 0xbae6fd, 0xffffff];
@@ -9465,7 +9539,7 @@
     window.rideLighthouseElevator = function(forceDir) {
       initAudio();
       cancelPlaygroundRide();
-      if (typeof stopAutoWalk === 'function') stopAutoWalk();
+// 탈것 탑승 중에도 자동 안내 네비게이션 유지!
       const dir = (forceDir === 'up' || forceDir === 'down')
         ? forceDir
         : (playerRig.position.y >= 6.0 ? 'down' : 'up');
@@ -9804,7 +9878,7 @@
     function startSkyRide(kind) {
       const meta = SKY_RIDE_META[kind];
       if (!meta) return;
-      if (playerPhysics.ironManAutoLap) endJetArmorAutoLap(false);
+      if (typeof playerPhysics !== "undefined" && playerPhysics && playerPhysics.ironManAutoLap) endJetArmorAutoLap(false);
       cancelPlaygroundRide();
       if (typeof stopAutoWalk === 'function') stopAutoWalk();
       playerPhysics.slipTimer = 0;
@@ -10417,7 +10491,7 @@
 
     window.startAutoWalkToQuest = function(key) {
       initAudio();
-      cancelPlaygroundRide();
+      // 탈것 탑승 중에도 강제 하차하지 않고 탈것을 탄 채로 목적지 비행/이동 지원!
       if (!isMissionUnlocked(key)) {
         const nextCore = getNextCoreStoryKey();
         soundChime(220);
@@ -12759,12 +12833,35 @@
             createSadRipple(activePlaygroundRide.posX, activePlaygroundRide.posZ);
           }
 
+          // 튜브 탑승 역동적 물놀이 자세 & 첨벙첨벙 패들링 애니메이션
+          const moveSpeed = Math.hypot(activePlaygroundRide.velX, activePlaygroundRide.velZ);
+          activePlaygroundRide.paddleTimer = (activePlaygroundRide.paddleTimer || 0) + dt * (moveSpeed > 0.3 ? 7.5 : 2.5);
+          const paddleCycle = activePlaygroundRide.paddleTimer;
+
           playerRig.position.set(activePlaygroundRide.posX, 0.40 + tubeBob, activePlaygroundRide.posZ);
           torso.position.y = 1.18 + tubeBob * 0.3;
-          torso.rotation.set(-0.10, 0, Math.sin(activePlaygroundRide.elapsed * 2.8) * 0.05);
+          torso.rotation.set(-0.12 + Math.sin(paddleCycle * 0.5) * 0.04, 0, Math.sin(activePlaygroundRide.elapsed * 2.8) * 0.08);
 
-          if (Math.hypot(activePlaygroundRide.velX, activePlaygroundRide.velZ) > 0.4 && Math.random() < 0.25) {
-            createSadRipple(activePlaygroundRide.posX, activePlaygroundRide.posZ);
+          // 물속에서 튜브 양옆으로 팔을 힘차게 저어 앞으로 나아가는 실감나는 패들링 제스처
+          const armSwingL = Math.sin(paddleCycle) * 0.75;
+          const armSwingR = Math.sin(paddleCycle + Math.PI) * 0.75;
+          leftArm.rotation.set(-1.15 + armSwingL * 0.55, 0.35, -0.45 + armSwingL * 0.25);
+          rightArm.rotation.set(-1.15 + armSwingR * 0.55, -0.35, 0.45 - armSwingR * 0.25);
+
+          // 튜브 위로 양다리를 편안하고 귀엽게 뻗고 장난치는 물장구 포즈
+          const legKickL = Math.sin(paddleCycle * 1.2) * 0.14;
+          const legKickR = Math.sin(paddleCycle * 1.2 + Math.PI) * 0.14;
+          leftLeg.rotation.set(-Math.PI / 2 + 0.38 + legKickL, 0, 0.18);
+          rightLeg.rotation.set(-Math.PI / 2 + 0.38 + legKickR, 0, -0.18);
+
+          // 이동 중 뒤편에 시원한 물보라 파티클 & 물결 잔물결 연속 뿜어내기
+          if (moveSpeed > 0.25) {
+            if (Math.random() < 0.35) {
+              createSadRipple(activePlaygroundRide.posX + (Math.random() - 0.5) * 0.4, activePlaygroundRide.posZ + (Math.random() - 0.5) * 0.4);
+            }
+            if (Math.random() < 0.25 && typeof spawnMiniWaterSpray === 'function') {
+              spawnMiniWaterSpray(activePlaygroundRide.posX, activePlaygroundRide.posZ);
+            }
           }
           if (activePlaygroundRide.timer <= 0) cancelPlaygroundRide();
         }
@@ -13661,7 +13758,7 @@
         }
       }
 
-      // 자동 걷기(Auto-Walk) 중일 때 장애물 우회 + 동적 목표(협동 친구) 추적으로 확실히 도달!
+      // 자동 안내(Auto-Walk) 중일 때: 걷기뿐 아니라 하늘 탈것(우주선/근두운/양탄자/호버보드)이나 풀장 튜브 탑승 중에도 목표 위치로 고속 자동 비행/항해!
       if (isAutoWalking && autoWalkTarget && !activeElevatorRide && !playerPhysics.ironManAutoLap) {
         if (autoWalkFollowFriend && autoWalkFollowFriend.group) {
           autoWalkTarget.set(autoWalkFollowFriend.group.position.x, 0, autoWalkFollowFriend.group.position.z);
@@ -13669,7 +13766,41 @@
         const dx = autoWalkTarget.x - playerRig.position.x;
         const dz = autoWalkTarget.z - playerRig.position.z;
         const distToTarget = Math.hypot(dx, dz);
-        if (distToTarget < 3.2) {
+
+        // 하늘 탈것 탑승 중 자동 비행 내비게이션
+        if (playerPhysics.skyRide) {
+          const sr = playerPhysics.skyRide;
+          if (distToTarget < 5.5) {
+            isAutoWalking = false;
+            autoWalkTarget = null;
+            autoWalkFollowFriend = null;
+            if (typeof updateTopAutoWalkBtn === 'function') updateTopAutoWalkBtn();
+            soundQuestComplete();
+            if (typeof updateZonePrompt === 'function') updateZonePrompt();
+            showToast(`🎉 <b>탈것을 타고 목적지 상공에 도착했습니다!</b> [G]키나 [하강]으로 착지해보세요.`);
+          } else {
+            const flyDir = new THREE.Vector3(dx / distToTarget, 0, dz / distToTarget);
+            const flySpeed = 16.5 * (sr.speedMult || 2.5);
+            playerRig.position.addScaledVector(flyDir, flySpeed * dt);
+            playerRig.rotation.y = THREE.MathUtils.lerp(playerRig.rotation.y, Math.atan2(flyDir.x, flyDir.z), 0.22);
+            sr.alt = Math.max(sr.baseAlt || 6.5, playerRig.position.y);
+          }
+        } else if (activePlaygroundRide && activePlaygroundRide.type === 'tube') {
+          // 풀장 튜브 탑승 중 자동 항해
+          if (distToTarget < 4.0) {
+            isAutoWalking = false;
+            autoWalkTarget = null;
+            autoWalkFollowFriend = null;
+            if (typeof updateTopAutoWalkBtn === 'function') updateTopAutoWalkBtn();
+            soundQuestComplete();
+            showToast(`🍩 <b>튜브를 타고 목적지 풀장에 도착했습니다!</b>`);
+          } else {
+            const sailDir = new THREE.Vector3(dx / distToTarget, 0, dz / distToTarget);
+            activePlaygroundRide.velX += sailDir.x * 5.5 * dt;
+            activePlaygroundRide.velZ += sailDir.z * 5.5 * dt;
+            playerRig.rotation.y = THREE.MathUtils.lerp(playerRig.rotation.y, Math.atan2(sailDir.x, sailDir.z), 0.25);
+          }
+        } else if (distToTarget < 3.2) {
           isAutoWalking = false;
           autoWalkTarget = null;
           autoWalkFollowFriend = null;
@@ -13977,11 +14108,29 @@
       if (rideBarEl) {
         if (playerPhysics.skyRide) {
           const sr = playerPhysics.skyRide;
-          if (rideInfoEl) rideInfoEl.textContent = `${sr.label} · 고도 ${playerRig.position.y.toFixed(1)}m · ${Math.max(0, sr.timer).toFixed(1)}초`;
+          const maxT = sr.maxTimer || 45.0;
+          const curT = Math.max(0, sr.timer);
+          const tPct = Math.max(0, Math.min(100, (curT / maxT) * 100));
+          if (rideInfoEl) rideInfoEl.innerHTML = `${sr.label} · 고도 ${playerRig.position.y.toFixed(1)}m · ⏱️ <b>${curT.toFixed(1)}초</b>`;
+          const timerWrap = document.getElementById('rideTimerWrap');
+          const timerFill = document.getElementById('rideTimerFill');
+          if (timerWrap && timerFill) {
+            timerWrap.style.display = 'block';
+            timerFill.style.width = `${tPct}%`;
+            if (tPct < 25) {
+              timerFill.style.background = '#ef4444';
+            } else if (tPct < 50) {
+              timerFill.style.background = '#f59e0b';
+            } else {
+              timerFill.style.background = 'linear-gradient(90deg, #38bdf8, #22c55e)';
+            }
+          }
           if (rideKeysEl) rideKeysEl.textContent = '[Space/▲] 상승 · [C/▼] 하강 · [G] 천공섬 착지';
           const touchArrows = document.getElementById('rideTouchArrows');
           if (touchArrows) touchArrows.style.display = 'flex';
         } else if (playerPhysics.ironManAutoLap) {
+          const tWrap = document.getElementById('rideTimerWrap');
+          if (tWrap) tWrap.style.display = 'none';
           const lap = playerPhysics.ironManAutoLap;
           const pct = Math.min(100, Math.round((lap.traveled / (Math.PI * 2)) * 100));
           const thTag = (lap.theme && lap.theme.shortTag) || '⚡ 별빛 제트 슈트';
