@@ -4048,6 +4048,7 @@
       worldGroup.add(oreGroup);
       emotionOres.push(oreGroup);
     });
+    window.emotionOres = emotionOres;
 
     // ============================================================
     // [감정 정령 펫 동행 시스템 (Pet Companions)]
@@ -7677,6 +7678,13 @@
       let targetPos = null;
       let bestDist = 26.0;
       // 1) 두려움 어둠 그림자 우선 3D 스마트 에임 어시스트
+      if (typeof emotionOres !== 'undefined' && emotionOres.length > 0) {
+        const oreMeshes = emotionOres.map(o => o.userData.mesh).filter(Boolean);
+        const oreHits = raycaster.intersectObjects(oreMeshes, false);
+        if (oreHits.length > 0 && oreHits[0].distance < 26) {
+          return { type: 'ore', object: oreHits[0].object };
+        }
+      }
       if (typeof fearShadows !== 'undefined') {
         for (const fs of fearShadows) {
           if (!fs.cleared && fs.group && fs.group.visible) {
@@ -10817,6 +10825,10 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         }
         else if (hit?.type === 'lhElevator') {
           window.rideLighthouseElevator();
+        }
+        else if (hit?.type === 'ore') {
+          // 마우스 클릭 또는 터치로 원석 즉시 채굴!
+          mineBlockAtPointer(e.clientX, e.clientY);
         }
         else if (hit?.type === 'fearShadow') {
           // 어둠 먹구름 상자를 클릭(터치)했을 때 곡괭이/별빛으로 즉시 정화 및 박살!
@@ -15152,34 +15164,51 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         }
       }
 
-      // 🧹 [두려움 등대 어둠 그림자(검은 먹구름 상자) 자동 곡괭이/지우개 전환 시스템]
-      // 일반 감정 블록(기쁨/슬픔/용기/평온)에는 절대 반응하지 않고, 오직 등대 주변 어둠 먹구름 몬스터(fearShadows) 앞에서만 저절로 5번 마음 곡괭이를 손에 쥠!
+      // ⛏️ [모든 맵 원석(감정 광석) & 어둠 상자 근처 자동 곡괭이 전환 시스템]
+      // 맵 전역의 원석(기쁨·슬픔·용기·평온 광석) 및 어둠 상자 근처(거리 5.2m 이내)에 다가가면 저절로 5번 마음 곡괭이를 손에 쥠!
       window.autoEquipEraserCheckTimer = (window.autoEquipEraserCheckTimer || 0) + dt;
-      if (window.autoEquipEraserCheckTimer > 0.25) {
+      if (window.autoEquipEraserCheckTimer > 0.20) {
         window.autoEquipEraserCheckTimer = 0;
-        let nearFearShadow = false;
+        let nearMineTarget = false;
+        let targetName = '';
 
-        // 오직 등대 어둠 그림자 몬스터(검은 상자 먹구름) 근처인지 검사 (거리 5.0m 이내)
-        if (typeof fearShadows !== 'undefined' && fearShadows.length > 0) {
-          for (let i = 0; i < fearShadows.length; i++) {
-            const fs = fearShadows[i];
-            if (!fs.cleared && fs.group.visible) {
-              const fDist = playerRig.position.distanceTo(fs.group.position);
-              if (fDist < 5.0) {
-                nearFearShadow = true;
+        // 1) 맵 전역 감정 원석(emotionOres) 근처인지 검사 (거리 5.2m 이내)
+        if (typeof emotionOres !== 'undefined' && emotionOres.length > 0) {
+          for (let i = 0; i < emotionOres.length; i++) {
+            const ore = emotionOres[i];
+            if (ore && ore.position) {
+              const oDist = playerRig.position.distanceTo(ore.position);
+              if (oDist < 5.2) {
+                nearMineTarget = true;
+                targetName = (ore.userData && ore.userData.data && ore.userData.data.name) ? ore.userData.data.name : '감정 원석';
                 break;
               }
             }
           }
         }
 
-        // 검은 상자(어둠 그림자) 앞에 도달했을 때 5번 마음 곡괭이로 저절로 전환!
-        if (nearFearShadow && currentHotbarSlot !== 5 && !window.userManualSlotOverride) {
+        // 2) 등대 어둠 그림자 몬스터(검은 먹구름 상자) 근처인지 검사 (거리 5.0m 이내)
+        if (!nearMineTarget && typeof fearShadows !== 'undefined' && fearShadows.length > 0) {
+          for (let i = 0; i < fearShadows.length; i++) {
+            const fs = fearShadows[i];
+            if (!fs.cleared && fs.group && fs.group.visible) {
+              const fDist = playerRig.position.distanceTo(fs.group.position);
+              if (fDist < 5.0) {
+                nearMineTarget = true;
+                targetName = '어둠 먹구름 상자';
+                break;
+              }
+            }
+          }
+        }
+
+        // 원석이나 어둠 상자 앞에 도달했을 때 5번 마음 곡괭이로 저절로 전환!
+        if (nearMineTarget && currentHotbarSlot !== 5 && !window.userManualSlotOverride) {
           window.autoEquippedSlotBefore = currentHotbarSlot;
           selectHotbarSlot(5, true);
-          showToast('🧹 <b>[어둠 먹구름 상자 감지!]</b> 어둠을 부수는 마음 곡괭이를 저절로 집어들었습니다!');
-        } else if (!nearFearShadow && currentHotbarSlot === 5 && window.autoEquippedSlotBefore && !window.userManualSlotOverride) {
-          // 어둠 상자 구역을 벗어나면 원래 슬롯(예: 6번 별빛 또는 블록)으로 자연스럽게 복귀
+          showToast(`⛏️ <b>[${targetName} 감지!]</b> 채굴을 위해 마음 곡괭이를 저절로 집어들었습니다! 클릭하면 즉시 채굴됩니다.`);
+        } else if (!nearMineTarget && currentHotbarSlot === 5 && window.autoEquippedSlotBefore && !window.userManualSlotOverride) {
+          // 원석/상자 구역을 벗어나면 원래 슬롯(예: 6번 별빛 또는 블록)으로 자연스럽게 복귀
           selectHotbarSlot(window.autoEquippedSlotBefore, true);
           window.autoEquippedSlotBefore = null;
         }
