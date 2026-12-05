@@ -389,7 +389,7 @@
     /* 상황별 구역 인터랙션 배너 (라이트 모드) */
     .zone-prompt {
       position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%) translateY(10px);
-      z-index: 48; opacity: 0; pointer-events: none; transition: all 0.2s ease;
+      z-index: 88; opacity: 0; pointer-events: none; transition: all 0.2s ease;
       background: rgba(255, 255, 255, 0.98); backdrop-filter: none; -webkit-backdrop-filter: none;
       border: 1.5px solid rgba(24, 24, 27, 0.15); border-radius: 16px;
       padding: 15px 22px; color: #18181b; text-align: left;
@@ -2086,6 +2086,294 @@
     body.perf-eco .hw-btn,
     body.perf-eco .top-single-mission-bar {
       background: rgba(246, 245, 240, 0.96);
+    }
+
+    /* ============================================================
+       터치 기기(스마트폰·패드) 키보드 단축키 전면 숨김 & 중앙 시야 보호
+       ============================================================ */
+    body.is-touch-device .kbd,
+    body.is-touch-device .touch-pad-kbd,
+    body.is-touch-device .zp-btn-kbd,
+    body.is-touch-device .mc-key,
+    body.is-touch-device .ride-ctrl-keys,
+    body.view-mode-phone .kbd,
+    body.view-mode-phone .touch-pad-kbd,
+    body.view-mode-phone .zp-btn-kbd,
+    body.view-mode-phone .mc-key,
+    body.view-mode-phone .ride-ctrl-keys,
+    body.view-mode-pad .kbd,
+    body.view-mode-pad .touch-pad-kbd,
+    body.view-mode-pad .zp-btn-kbd,
+    body.view-mode-pad .mc-key,
+    body.view-mode-pad .ride-ctrl-keys {
+      display: none !important;
+    }
+
+    /* 스마트폰/패드: 탑승 안내 바를 화면 중앙이 아닌 상단 초슬림 1줄 pill로 배치 (캐릭터 시야 100% 개방) */
+    body.view-mode-phone .ride-control-bar,
+    body.view-mode-pad .ride-control-bar {
+      top: max(46px, calc(var(--safe-top) + 40px)) !important;
+      bottom: auto !important;
+      left: 50% !important;
+      right: auto !important;
+      transform: translateX(-50%) !important;
+      width: auto !important;
+      max-width: min(340px, 66vw) !important;
+      padding: 4px 10px !important;
+      gap: 7px !important;
+      border-radius: 999px !important;
+      flex-wrap: nowrap !important;
+      z-index: 89 !important;
+    }
+    body.view-mode-phone .ride-ctrl-info,
+    body.view-mode-pad .ride-ctrl-info {
+      font-size: 12px !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      max-width: 170px !important;
+    }
+    body.view-mode-phone .ride-timer-wrap,
+    body.view-mode-pad .ride-timer-wrap {
+      width: 58px !important;
+      height: 6px !important;
+    }
+    body.view-mode-phone .ride-dismount-btn,
+    body.view-mode-pad .ride-dismount-btn {
+      font-size: 11.5px !important;
+      padding: 4px 10px !important;
+      border-radius: 999px !important;
+    }
+
+    /* 스마트폰/패드: 중앙 알림 방해 제거 — 상단 초슬림 1줄 토스트 & 슬림 축하 배너 */
+    body.view-mode-phone .toast-box,
+    body.view-mode-pad .toast-box {
+      top: max(48px, calc(var(--safe-top) + 42px)) !important;
+      left: 50% !important;
+      right: auto !important;
+      transform: translateX(-50%) !important;
+      width: auto !important;
+      max-width: min(360px, 72vw) !important;
+      align-items: center !important;
+      pointer-events: none !important;
+    }
+    body.view-mode-phone.is-riding .toast-box,
+    body.view-mode-pad.is-riding .toast-box {
+      top: max(82px, calc(var(--safe-top) + 76px)) !important;
+    }
+    body.view-mode-phone .toast,
+    body.view-mode-pad .toast {
+      font-size: 12px !important;
+      line-height: 1.32 !important;
+      padding: 5px 8px 5px 11px !important;
+      border-radius: 999px !important;
+      background: rgba(24, 24, 27, 0.84) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22) !important;
+      gap: 7px !important;
+    }
+    body.view-mode-phone .toast b,
+    body.view-mode-pad .toast b { color: #fde047 !important; }
+    body.view-mode-phone .toast br,
+    body.view-mode-pad .toast br { display: none !important; }
+    body.view-mode-phone .toast-body,
+    body.view-mode-pad .toast-body {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    body.view-mode-phone .toast-close,
+    body.view-mode-pad .toast-close {
+      padding: 2px 6px !important; font-size: 11px !important;
+      background: rgba(255, 255, 255, 0.18) !important; color: #ffffff !important; border: none !important;
+    }
+    body.view-mode-phone .congrats-banner,
+    body.view-mode-pad .congrats-banner {
+      top: max(48px, calc(var(--safe-top) + 42px)) !important;
+      padding: 7px 12px !important;
+      max-width: min(360px, 78vw) !important;
+    }
+    body.view-mode-phone .congrats-title { font-size: 14px !important; }
+    body.view-mode-phone .congrats-sub { font-size: 12px !important; }
+
+    /* ============================================================
+       스마트폰 가로 모드 (Landscape, 높이 <= 540px) 무충돌 전용 레이아웃
+       - 화면 확대/축소(.cam-zoom-dock)를 미니맵 왼쪽 옆 가로 1줄 배치 -> 시점 조이스틱/액션패드와 0% 겹침
+       - 액션 패드(.touch-action-pad)를 우측 시점 조이스틱 왼쪽 옆 3x2 배치
+       - 구역 배너(.zone-prompt)를 하단 중앙 초슬림 바(설명 숨김, 실행 버튼 즉시 클릭)로 배치
+       ============================================================ */
+    @media (max-height: 540px) {
+      body.view-mode-phone .hud-top,
+      body.view-mode-pad .hud-top {
+        top: max(4px, var(--safe-top)) !important;
+        left: max(8px, var(--safe-left)) !important;
+        right: max(8px, var(--safe-right)) !important;
+      }
+      body.view-mode-phone .top-mission-wrap,
+      body.view-mode-pad .top-mission-wrap { display: none !important; }
+
+      body.view-mode-phone .story-tracker,
+      body.view-mode-pad .story-tracker {
+        top: max(42px, calc(var(--safe-top) + 38px)) !important;
+        left: max(8px, var(--safe-left)) !important;
+        max-height: 46dvh !important;
+        width: min(260px, 38vw) !important;
+      }
+      body.view-mode-phone .story-tracker.collapsed,
+      body.view-mode-pad .story-tracker.collapsed {
+        width: auto !important;
+        padding: 4px 9px !important;
+        border-radius: 999px !important;
+      }
+
+      /* 우측 상단: 미니맵 + 바로 왼쪽 옆 가로형 줌 컨트롤 (아래쪽 시점 이동 조이스틱과 절대 안 겹침!) */
+      body.view-mode-phone .minimap-box,
+      body.view-mode-pad .minimap-box {
+        width: 50px !important; height: 50px !important;
+        top: max(42px, calc(var(--safe-top) + 38px)) !important;
+        right: max(8px, var(--safe-right)) !important;
+      }
+      body.view-mode-phone .minimap-tag,
+      body.view-mode-pad .minimap-tag { display: none !important; }
+
+      body.view-mode-phone .cam-zoom-dock,
+      body.view-mode-pad .cam-zoom-dock {
+        top: max(46px, calc(var(--safe-top) + 42px)) !important;
+        right: max(64px, calc(var(--safe-right) + 58px)) !important;
+        left: auto !important;
+        bottom: auto !important;
+        flex-direction: row !important;
+        padding: 2px 3px !important;
+        gap: 3px !important;
+        border-radius: 999px !important;
+      }
+      body.view-mode-phone .cam-zoom-btn,
+      body.view-mode-pad .cam-zoom-btn {
+        width: 28px !important; height: 28px !important;
+        font-size: 14px !important; border-radius: 50% !important;
+      }
+      body.view-mode-phone .cam-zoom-pct,
+      body.view-mode-pad .cam-zoom-pct { display: none !important; }
+
+      /* 하단 좌·우 조이스틱: 하단 모서리에 컴팩트 고정 */
+      body.view-mode-phone .v-joy-zone,
+      body.view-mode-phone .v-look-zone,
+      body.view-mode-pad .v-joy-zone,
+      body.view-mode-pad .v-look-zone {
+        width: 74px !important; height: 74px !important;
+        bottom: max(10px, calc(var(--safe-bottom) + 6px)) !important;
+      }
+      body.view-mode-phone .v-joy-zone,
+      body.view-mode-pad .v-joy-zone { left: max(10px, calc(var(--safe-left) + 6px)) !important; }
+      body.view-mode-phone .v-look-zone,
+      body.view-mode-pad .v-look-zone { right: max(10px, calc(var(--safe-right) + 6px)) !important; }
+      body.view-mode-phone .v-joy-knob,
+      body.view-mode-phone .v-look-knob,
+      body.view-mode-pad .v-joy-knob,
+      body.view-mode-pad .v-look-knob { width: 30px !important; height: 30px !important; }
+
+      /* 우측 액션 패드: 시점 조이스틱 바로 왼쪽 옆 3x2 컴팩트 배치 (미니맵/줌/시점과 0% 겹침!) */
+      body.view-mode-phone .touch-action-pad,
+      body.view-mode-pad .touch-action-pad {
+        grid-template-columns: repeat(3, auto) !important;
+        right: max(92px, calc(var(--safe-right) + 86px)) !important;
+        bottom: max(8px, calc(var(--safe-bottom) + 4px)) !important;
+        top: auto !important;
+        padding: 3px !important; gap: 3px !important; border-radius: 12px !important;
+      }
+      body.view-mode-phone .touch-pad-btn,
+      body.view-mode-pad .touch-pad-btn {
+        width: 38px !important; height: 36px !important;
+        border-radius: 9px !important; padding: 1px !important; gap: 0 !important;
+      }
+      body.view-mode-phone .touch-pad-btn svg,
+      body.view-mode-pad .touch-pad-btn svg { width: 14px !important; height: 14px !important; }
+      body.view-mode-phone .touch-pad-label,
+      body.view-mode-pad .touch-pad-label { font-size: 9.5px !important; }
+
+      /* 비행 상승/하강 플로팅 화살표: 우측 시점 조이스틱 위 여유 공간 */
+      body.view-mode-phone .ride-touch-arrows,
+      body.view-mode-pad .ride-touch-arrows {
+        right: max(18px, calc(var(--safe-right) + 14px)) !important;
+        bottom: max(92px, calc(var(--safe-bottom) + 88px)) !important;
+        gap: 6px !important;
+      }
+      body.view-mode-phone .ride-arrow-btn,
+      body.view-mode-pad .ride-arrow-btn {
+        width: 42px !important; height: 42px !important;
+      }
+      body.view-mode-phone .ride-arrow-btn svg,
+      body.view-mode-pad .ride-arrow-btn svg { width: 15px !important; height: 15px !important; }
+      body.view-mode-phone .ride-arrow-btn span,
+      body.view-mode-pad .ride-arrow-btn span { font-size: 8.5px !important; }
+
+      /* 하단 중앙 핫바: 좌측 이동 조이스틱 ~ 우측 액션패드 사이 중앙 하단 */
+      body.view-mode-phone .action-dock,
+      body.view-mode-pad .action-dock {
+        bottom: max(4px, var(--safe-bottom)) !important;
+        left: 38% !important;
+        transform: translateX(-50%) !important;
+        padding: 3px 5px !important; gap: 2px !important; border-radius: 10px !important;
+      }
+      body.view-mode-phone .action-dock .act-btn,
+      body.view-mode-phone .action-dock .dock-sep,
+      body.view-mode-pad .action-dock .act-btn,
+      body.view-mode-pad .action-dock .dock-sep { display: none !important; }
+      body.view-mode-phone .mc-slot,
+      body.view-mode-pad .mc-slot { width: 36px !important; height: 32px !important; padding: 2px !important; }
+      body.view-mode-phone .mc-label,
+      body.view-mode-pad .mc-label { font-size: 9.5px !important; }
+
+      /* 구역 체험 배너(소원 연등 날리기 등): 하단 핫바 바로 위 초슬림 바 (장문 설명 숨김, 버튼 즉시 터치 가능!) */
+      body.view-mode-phone .zone-prompt,
+      body.view-mode-pad .zone-prompt {
+        left: 38% !important;
+        right: auto !important;
+        bottom: max(42px, calc(var(--safe-bottom) + 40px)) !important;
+        transform: translateX(-50%) translateY(8px) !important;
+        width: auto !important;
+        max-width: min(350px, 48vw) !important;
+        padding: 6px 10px !important;
+        gap: 4px !important;
+        border-radius: 12px !important;
+        z-index: 88 !important;
+      }
+      body.view-mode-phone .zone-prompt.visible,
+      body.view-mode-pad .zone-prompt.visible {
+        transform: translateX(-50%) translateY(0) !important;
+      }
+      body.view-mode-phone .zp-head,
+      body.view-mode-pad .zp-head { font-size: 12.5px !important; gap: 5px !important; }
+      body.view-mode-phone .zp-desc,
+      body.view-mode-pad .zp-desc { display: none !important; }
+      body.view-mode-phone .zp-btns,
+      body.view-mode-pad .zp-btns { gap: 5px !important; }
+      body.view-mode-phone .zp-btn,
+      body.view-mode-pad .zp-btn { font-size: 12px !important; padding: 5px 10px !important; border-radius: 8px !important; }
+
+      /* 상단 탑승 바 & 토스트: 가로 모드에서도 최상단 초슬림 유지 */
+      body.view-mode-phone .ride-control-bar,
+      body.view-mode-pad .ride-control-bar {
+        top: max(40px, calc(var(--safe-top) + 36px)) !important;
+        max-width: min(320px, 50vw) !important;
+        padding: 3px 9px !important;
+      }
+      body.view-mode-phone .toast-box,
+      body.view-mode-pad .toast-box {
+        top: max(42px, calc(var(--safe-top) + 38px)) !important;
+        max-width: min(320px, 50vw) !important;
+      }
+      body.view-mode-phone.is-riding .toast-box,
+      body.view-mode-pad.is-riding .toast-box {
+        top: max(74px, calc(var(--safe-top) + 70px)) !important;
+      }
+      body.view-mode-phone .track-status-pill,
+      body.view-mode-pad .track-status-pill {
+        top: max(42px, calc(var(--safe-top) + 38px)) !important;
+        bottom: auto !important;
+        left: 50% !important; right: auto !important;
+        transform: translateX(-50%) !important;
+        font-size: 11.5px !important; padding: 4px 10px !important;
+      }
     }
 
 </style>
@@ -9193,6 +9481,8 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       rightArm.rotation.set(0, 0, 0);
       leftLeg.rotation.set(0, 0, 0);
       rightLeg.rotation.set(0, 0, 0);
+      leftLeg.position.set(-0.26, 0.82, 0);
+      rightLeg.position.set(0.26, 0.82, 0);
       torso.rotation.set(0, 0, 0);
       torso.position.y = 1.35;
       playerRig.rotation.set(0, playerRig.rotation.y, 0);
@@ -9596,15 +9886,17 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         paddleTimer: 0
       };
       if (typeof playerTubeMesh !== 'undefined') playerTubeMesh.visible = true;
-      playerRig.position.set(rideStartX, 0.42, rideStartZ);
-      torso.position.y = 1.18;
-      torso.rotation.set(-0.10, 0, 0);
-      leftLeg.rotation.set(-Math.PI / 2 + 0.35, 0, 0.12);
-      rightLeg.rotation.set(-Math.PI / 2 + 0.35, 0, -0.12);
+      playerRig.position.set(rideStartX, 0.06, rideStartZ);
+      torso.position.y = 0.86;
+      torso.rotation.set(-0.24, 0, 0);
+      leftLeg.position.set(-0.26, 0.48, 0.18);
+      rightLeg.position.set(0.26, 0.48, 0.18);
+      leftLeg.rotation.set(-1.35, 0, 0.20);
+      rightLeg.rotation.set(-1.35, 0, -0.20);
       createSadRipple(rideStartX, rideStartZ);
       createMagicImpact(playerRig.position, '#38bdf8');
-      showPlayerBubble('🍩 “우와! 튜브를 타고 풀장을 자유롭게 운전해요! (WASD/화살표/조이스틱 이동 · [G] 내리기)”');
-      showToast('🍩 <b>[치유의 도넛 튜브 탑승!]</b> WASD·화살표·조이스틱으로 자유롭게 방향을 조정하며 튜브를 운전해보세요! ([G] 내리기 · +80점)');
+      showPlayerBubble('🍩 “우와! 튜브에 쏙 앉아 풀장을 자유롭게 헤엄쳐요!”');
+      showToast('🍩 <b>[치유의 도넛 튜브 탑승!]</b> 조이스틱/방향키로 물 위를 자유롭게 이동해 보세요! (+80점)');
       window.addMindScore(80, '🍩 치유의 도넛 튜브 물놀이');
     };
 
@@ -11467,6 +11759,30 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       openModal('modalNpc');
     }
 
+    function isTouchUiMode() {
+      return document.body.classList.contains('is-touch-device')
+        || document.body.classList.contains('view-mode-phone')
+        || document.body.classList.contains('view-mode-pad');
+    }
+
+    function formatUiTextForDevice(text) {
+      if (!text || !isTouchUiMode()) return text;
+      return String(text)
+        .replace(/\s*\((?:G|F|C|R|B|E|Q|Space|WASD[^)]*)\)/g, '')
+        .replace(/\s*\(\[G\]\s*슛\/리셋\)/g, '')
+        .replace(/\[G\]\s*키로|\[G키\]로/g, '우측 [체험] 버튼으로')
+        .replace(/\[G\]\s*키|\[G키\]/g, '[체험] 버튼')
+        .replace(/\[C\]\s*키를 누르거나\s*/g, '')
+        .replace(/\[F\]\s*키로/g, '우측 [별빛] 버튼으로')
+        .replace(/WASD·화살표·조이스틱/g, '조이스틱')
+        .replace(/조이스틱\/방향키/g, '좌측 조이스틱')
+        .replace(/\s*\(\[G\]\s*내리기\s*·\s*/g, ' (')
+        .replace(/\[G\]\s*내리기/g, '[내리기] 버튼')
+        .replace(/\[G\]를 눌러보세요/g, '우측 [체험] 버튼을 눌러보세요')
+        .replace(/\[G\]키나\s*/g, '')
+        .replace(/\[G\]/g, '[체험]');
+    }
+
     function interactCurrentZone() {
       if (dismountActiveRide()) return;
       if (!state.activeZone) { showToast('감정 손님, 로봇, 발표 무대, 설렘이, 놀이터, 등대 엘리베이터, 친구 근처에서 [G]를 눌러보세요.'); return; }
@@ -11751,6 +12067,23 @@ Object.defineProperty(window, 'activePlaygroundRide', {
     }
 
     function updateZonePrompt() {
+      _updateZonePromptCore();
+      const zpBox = document.getElementById('zonePrompt');
+      if (zpBox && zpBox.classList.contains('visible') && isTouchUiMode()) {
+        zpBox.querySelectorAll('.zp-btn').forEach((btn) => {
+          if (btn.id !== 'zpBreathCBtn') {
+            const cleaned = formatUiTextForDevice(btn.textContent);
+            if (btn.textContent !== cleaned) btn.textContent = cleaned;
+          }
+        });
+        const dEl = document.getElementById('zpDesc');
+        if (dEl) dEl.textContent = formatUiTextForDevice(dEl.textContent);
+        const tEl = document.getElementById('zpTitle');
+        if (tEl) tEl.textContent = formatUiTextForDevice(tEl.textContent);
+      }
+    }
+
+    function _updateZonePromptCore() {
       let foundZone = null;
       const px = playerRig.position.x, pz = playerRig.position.z;
       const py = playerRig.position.y;
@@ -12037,8 +12370,8 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       };
       const g = guides[foundZone];
       document.getElementById('zpChip').style.background = g.color || state.spirits[foundZone]?.hex || '#ff5800';
-      document.getElementById('zpTitle').textContent = g.t;
-      document.getElementById('zpDesc').textContent = g.d;
+      document.getElementById('zpTitle').textContent = formatUiTextForDevice(g.t);
+      document.getElementById('zpDesc').textContent = formatUiTextForDevice(g.d);
       document.getElementById('breathBarWrap').classList.toggle('active', foundZone === 'anger');
 
       const btnsEl = document.getElementById('zpBtns'); btnsEl.innerHTML = '';
@@ -12048,10 +12381,12 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         if (foundZone === 'anger') {
           b1.id = 'zpBreathCBtn';
           b1.className = 'zp-btn zp-btn-breath';
-          b1.innerHTML = '<span class="zp-btn-kbd">C</span><span>호흡 맞추기</span>';
+          b1.innerHTML = isTouchUiMode()
+            ? '<span>💨 호흡 맞추기</span>'
+            : '<span class="zp-btn-kbd">C</span><span>호흡 맞추기</span>';
         } else {
           b1.className = 'zp-btn';
-          b1.textContent = g.actText;
+          b1.textContent = formatUiTextForDevice(g.actText);
         }
         b1.onclick = g.actFn;
         btnsEl.appendChild(b1);
@@ -12060,7 +12395,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         g.extraBtns.forEach(eb => {
           const btn = document.createElement('button');
           btn.className = eb.class || 'zp-btn secondary';
-          btn.textContent = eb.text;
+          btn.textContent = formatUiTextForDevice(eb.text);
           btn.onclick = eb.fn;
           btnsEl.appendChild(btn);
         });
@@ -12081,7 +12416,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       }
       if (foundZone === 'anger') {
         const robOpen = isMissionUnlocked('robot');
-        const bRob = document.createElement('button'); bRob.className = 'zp-btn'; bRob.style.background = robOpen ? '#2563eb' : '#71717a'; bRob.textContent = robOpen ? '로봇 수리 (R)' : `🔒 로봇 수리 (${getCoreStoryDoneCount()}/5)`; bRob.onclick = () => window.openRobotIMessageModal();
+        const bRob = document.createElement('button'); bRob.className = 'zp-btn'; bRob.style.background = robOpen ? '#2563eb' : '#71717a'; bRob.textContent = formatUiTextForDevice(robOpen ? '로봇 수리 (R)' : `🔒 로봇 수리 (${getCoreStoryDoneCount()}/5)`); bRob.onclick = () => window.openRobotIMessageModal();
         btnsEl.appendChild(bRob);
       }
       if (foundZone === 'worry') {
@@ -12090,7 +12425,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         btnsEl.appendChild(bStg);
       }
       if (state.spirits[foundZone] && npcDefinitions.some(d => d.key === foundZone)) {
-        const bNpc = document.createElement('button'); bNpc.className = 'zp-btn secondary'; bNpc.textContent = '손님 대화 (G)'; bNpc.onclick = () => openNpcDialogue(foundZone);
+        const bNpc = document.createElement('button'); bNpc.className = 'zp-btn secondary'; bNpc.textContent = formatUiTextForDevice('손님 대화 (G)'); bNpc.onclick = () => openNpcDialogue(foundZone);
         btnsEl.appendChild(bNpc);
       }
       box.classList.add('visible');
@@ -13055,94 +13390,110 @@ Object.defineProperty(window, 'activePlaygroundRide', {
           rightArm.rotation.set(-1.05 + readBreath * 0.4, -0.28, 0.22);
           if (activePlaygroundRide.timer <= 0) cancelPlaygroundRide();
         } else if (rType === 'tube') {
-          // 🍩 [치유의 도넛 튜브 자유 조종 & 관성 이동 시스템]
+          // 🍩 [치유의 도넛 튜브 착석 자세 & 부드러운 자유 조종 물리]
           activePlaygroundRide.elapsed = (activePlaygroundRide.elapsed || 0) + dt;
-          const tubeBob = Math.sin(activePlaygroundRide.elapsed * 3.2) * 0.08;
-          const poolCenter = { x: -48.0, z: -22.0, radius: 4.8 };
+          const tubeBob = Math.sin(activePlaygroundRide.elapsed * 3.0) * 0.06;
+          const poolCenter = { x: -48.0, z: -22.0, radius: 6.2 };
 
-          // 1) 사용자 입력(WASD, 화살표, 모바일 조이스틱)으로 방향 조정 및 가속
+          // 1) 사용자 입력(WASD, 화살표, 모바일 이동 조이스틱)으로 방향 조종 및 추진
           let inputSteerX = 0, inputSteerZ = 0;
           if (input.w) inputSteerZ -= 1;
           if (input.s) inputSteerZ += 1;
           if (input.a) inputSteerX -= 1;
           if (input.d) inputSteerX += 1;
-          if (input.joyX !== 0 || input.joyY !== 0) {
+          if (Math.abs(input.joyX) > 0.05 || Math.abs(input.joyY) > 0.05) {
             inputSteerX = input.joyX;
             inputSteerZ = input.joyY;
           }
 
-          if (inputSteerX !== 0 || inputSteerZ !== 0) {
+          const hasSteer = (Math.hypot(inputSteerX, inputSteerZ) > 0.05);
+          if (hasSteer) {
             // 카메라 시야 방향 기준으로 조종 벡터 변환
-            const forward = new THREE.Vector3(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
-            const right = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
-            const moveDir = new THREE.Vector3()
-              .addScaledVector(forward, -inputSteerZ)
-              .addScaledVector(right, inputSteerX)
-              .normalize();
+            const sinY = Math.sin(camState.yaw), cosY = Math.cos(camState.yaw);
+            let mdx = (-sinY) * (-inputSteerZ) + (cosY) * inputSteerX;
+            let mdz = (-cosY) * (-inputSteerZ) + (-sinY) * inputSteerX;
+            const mLen = Math.hypot(mdx, mdz) || 1;
+            const inputMag = Math.min(1, Math.hypot(inputSteerX, inputSteerZ));
+            mdx /= mLen; mdz /= mLen;
 
-            // 부드러운 회전 및 가속
-            const targetRotY = Math.atan2(moveDir.x, moveDir.z);
-            playerRig.rotation.y = THREE.MathUtils.lerp(playerRig.rotation.y, targetRotY, dt * 6.5);
-            const accelSpeed = 4.2;
-            activePlaygroundRide.velX += moveDir.x * accelSpeed * dt;
-            activePlaygroundRide.velZ += moveDir.z * accelSpeed * dt;
+            // 최단 각도 부드러운 회전 및 시원한 물 위 추진력
+            const targetRotY = Math.atan2(mdx, mdz);
+            const angleDiff = Math.atan2(Math.sin(targetRotY - playerRig.rotation.y), Math.cos(targetRotY - playerRig.rotation.y));
+            playerRig.rotation.y += angleDiff * Math.min(1, dt * 8.5);
+            const accelSpeed = 24.0 * inputMag;
+            activePlaygroundRide.velX += mdx * accelSpeed * dt;
+            activePlaygroundRide.velZ += mdz * accelSpeed * dt;
           } else {
-            // 잔잔한 물결 자연 유동 & 미세 선회
-            playerRig.rotation.y += Math.sin(activePlaygroundRide.elapsed * 0.8) * dt * 0.25;
-            activePlaygroundRide.velX += Math.sin(activePlaygroundRide.elapsed * 0.9) * 0.35 * dt;
-            activePlaygroundRide.velZ += Math.cos(activePlaygroundRide.elapsed * 0.9) * 0.35 * dt;
+            // 정지 시 잔잔한 물결 흔들림
+            playerRig.rotation.y += Math.sin(activePlaygroundRide.elapsed * 0.7) * dt * 0.16;
+            activePlaygroundRide.velX += Math.sin(activePlaygroundRide.elapsed * 0.8) * 0.25 * dt;
+            activePlaygroundRide.velZ += Math.cos(activePlaygroundRide.elapsed * 0.8) * 0.25 * dt;
           }
 
-          // 2) 물의 저항(감쇠)
-          activePlaygroundRide.velX *= Math.pow(0.82, dt * 60);
-          activePlaygroundRide.velZ *= Math.pow(0.82, dt * 60);
+          // 2) 물의 저항(자연스러운 글라이딩 감쇠) + 최고 속도 클램핑
+          const drag = Math.pow(0.90, dt * 60);
+          activePlaygroundRide.velX *= drag;
+          activePlaygroundRide.velZ *= drag;
+          const curSpd = Math.hypot(activePlaygroundRide.velX, activePlaygroundRide.velZ);
+          if (curSpd > 5.4) {
+            activePlaygroundRide.velX = (activePlaygroundRide.velX / curSpd) * 5.4;
+            activePlaygroundRide.velZ = (activePlaygroundRide.velZ / curSpd) * 5.4;
+          }
 
           // 3) 위치 업데이트
-          activePlaygroundRide.posX = (activePlaygroundRide.posX || playerRig.position.x) + activePlaygroundRide.velX * dt;
-          activePlaygroundRide.posZ = (activePlaygroundRide.posZ || playerRig.position.z) + activePlaygroundRide.velZ * dt;
+          if (typeof activePlaygroundRide.posX !== 'number') activePlaygroundRide.posX = playerRig.position.x;
+          if (typeof activePlaygroundRide.posZ !== 'number') activePlaygroundRide.posZ = playerRig.position.z;
+          activePlaygroundRide.posX += activePlaygroundRide.velX * dt;
+          activePlaygroundRide.posZ += activePlaygroundRide.velZ * dt;
 
-          // 4) 풀장 가장자리 테두리 반사 & 가두기
+          // 4) 풀장 가장자리 테두리 부드러운 반사 & 경계 유지
           const relX = activePlaygroundRide.posX - poolCenter.x;
           const relZ = activePlaygroundRide.posZ - poolCenter.z;
           const dPool = Math.hypot(relX, relZ);
-          if (dPool > poolCenter.radius - 0.85) {
-            const nX = relX / dPool;
-            const nZ = relZ / dPool;
-            activePlaygroundRide.posX = poolCenter.x + nX * (poolCenter.radius - 0.85);
-            activePlaygroundRide.posZ = poolCenter.z + nZ * (poolCenter.radius - 0.85);
-            // 튕겨 나오는 반사
-            activePlaygroundRide.velX = -activePlaygroundRide.velX * 0.65;
-            activePlaygroundRide.velZ = -activePlaygroundRide.velZ * 0.65;
+          if (dPool > poolCenter.radius - 0.9) {
+            const nX = relX / (dPool || 1);
+            const nZ = relZ / (dPool || 1);
+            activePlaygroundRide.posX = poolCenter.x + nX * (poolCenter.radius - 0.9);
+            activePlaygroundRide.posZ = poolCenter.z + nZ * (poolCenter.radius - 0.9);
+            activePlaygroundRide.velX = -activePlaygroundRide.velX * 0.55;
+            activePlaygroundRide.velZ = -activePlaygroundRide.velZ * 0.55;
             createSadRipple(activePlaygroundRide.posX, activePlaygroundRide.posZ);
           }
 
-          // 튜브 탑승 역동적 물놀이 자세 & 첨벙첨벙 패들링 애니메이션
+          // 5) 튜브 안에 푹 앉아 다리를 앞으로 뻗고 발장구 + 양팔 노 젓기 자세
           const moveSpeed = Math.hypot(activePlaygroundRide.velX, activePlaygroundRide.velZ);
-          activePlaygroundRide.paddleTimer = (activePlaygroundRide.paddleTimer || 0) + dt * (moveSpeed > 0.3 ? 7.5 : 2.5);
+          activePlaygroundRide.paddleTimer = (activePlaygroundRide.paddleTimer || 0) + dt * (hasSteer || moveSpeed > 0.6 ? 8.2 : 2.6);
           const paddleCycle = activePlaygroundRide.paddleTimer;
 
-          playerRig.position.set(activePlaygroundRide.posX, 0.40 + tubeBob, activePlaygroundRide.posZ);
-          torso.position.y = 1.18 + tubeBob * 0.3;
-          torso.rotation.set(-0.12 + Math.sin(paddleCycle * 0.5) * 0.04, 0, Math.sin(activePlaygroundRide.elapsed * 2.8) * 0.08);
+          playerRig.position.set(activePlaygroundRide.posX, 0.06 + tubeBob, activePlaygroundRide.posZ);
+          torso.position.y = 0.86 + tubeBob * 0.25;
+          torso.rotation.set(-0.24 + (hasSteer ? 0.08 : 0) + Math.sin(paddleCycle * 0.5) * 0.04, 0, Math.sin(activePlaygroundRide.elapsed * 2.4) * 0.07);
 
-          // 물속에서 튜브 양옆으로 팔을 힘차게 저어 앞으로 나아가는 실감나는 패들링 제스처
-          const armSwingL = Math.sin(paddleCycle) * 0.75;
-          const armSwingR = Math.sin(paddleCycle + Math.PI) * 0.75;
-          leftArm.rotation.set(-1.15 + armSwingL * 0.55, 0.35, -0.45 + armSwingL * 0.25);
-          rightArm.rotation.set(-1.15 + armSwingR * 0.55, -0.35, 0.45 - armSwingR * 0.25);
+          // 엉덩이/허벅지를 튜브 구멍 안쪽으로 내리고 양다리를 튜브 앞쪽으로 뻗어 발장구
+          const legKickL = Math.sin(paddleCycle * 1.25) * (hasSteer ? 0.22 : 0.10);
+          const legKickR = Math.sin(paddleCycle * 1.25 + Math.PI) * (hasSteer ? 0.22 : 0.10);
+          leftLeg.position.set(-0.26, 0.48, 0.18);
+          rightLeg.position.set(0.26, 0.48, 0.18);
+          leftLeg.rotation.set(-1.35 + legKickL, 0, 0.22);
+          rightLeg.rotation.set(-1.35 + legKickR, 0, -0.22);
 
-          // 튜브 위로 양다리를 편안하고 귀엽게 뻗고 장난치는 물장구 포즈
-          const legKickL = Math.sin(paddleCycle * 1.2) * 0.14;
-          const legKickR = Math.sin(paddleCycle * 1.2 + Math.PI) * 0.14;
-          leftLeg.rotation.set(-Math.PI / 2 + 0.38 + legKickL, 0, 0.18);
-          rightLeg.rotation.set(-Math.PI / 2 + 0.38 + legKickR, 0, -0.18);
+          // 이동할 때는 양팔로 물을 힘차게 젓고, 쉴 때는 튜브 양옆 손잡이를 편안히 쥠
+          if (hasSteer || moveSpeed > 0.7) {
+            const armSwingL = Math.sin(paddleCycle) * 0.85;
+            const armSwingR = Math.sin(paddleCycle + Math.PI) * 0.85;
+            leftArm.rotation.set(-0.75 + armSwingL * 0.65, 0.25, -0.58 + armSwingL * 0.22);
+            rightArm.rotation.set(-0.75 + armSwingR * 0.65, -0.25, 0.58 - armSwingR * 0.22);
+          } else {
+            leftArm.rotation.set(-0.55 + Math.sin(paddleCycle) * 0.06, 0.18, -0.52);
+            rightArm.rotation.set(-0.55 - Math.sin(paddleCycle) * 0.06, -0.18, 0.52);
+          }
 
-          // 이동 중 뒤편에 시원한 물보라 파티클 & 물결 잔물결 연속 뿜어내기
-          if (moveSpeed > 0.25) {
-            if (Math.random() < 0.35) {
-              createSadRipple(activePlaygroundRide.posX + (Math.random() - 0.5) * 0.4, activePlaygroundRide.posZ + (Math.random() - 0.5) * 0.4);
+          // 이동 중 뒤편에 시원한 물결 잔물결 & 물보라 스프레이
+          if (moveSpeed > 0.45) {
+            if (Math.random() < 0.30) {
+              createSadRipple(activePlaygroundRide.posX + (Math.random() - 0.5) * 0.45, activePlaygroundRide.posZ + (Math.random() - 0.5) * 0.45);
             }
-            if (Math.random() < 0.25 && typeof spawnMiniWaterSpray === 'function') {
+            if (Math.random() < 0.22 && typeof spawnMiniWaterSpray === 'function') {
               spawnMiniWaterSpray(activePlaygroundRide.posX, activePlaygroundRide.posZ);
             }
           }
@@ -14184,7 +14535,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
 
       const buffMultiplier = (playerPhysics.skyRide ? (playerPhysics.skyRide.speedMult || 2.5) : (playerPhysics.turboTimer > 0 ? 1.65 : (playerPhysics.invincibleTimer > 0 ? 1.55 : (playerPhysics.speedBuffTimer > 0 ? 1.25 : 1.0))));
       const isMoving = (mx !== 0 || mz !== 0), speed = (input.shift ? 12.5 : 7.5) * buffMultiplier;
-      const canManualMove = !playerPhysics.isDancing && !playerPhysics.isMeditating && !isAutoWalking && !activeElevatorRide && !playerPhysics.ironManAutoLap && playerPhysics.freezeTimer <= 0 && playerPhysics.slipTimer <= 0;
+      const canManualMove = !activePlaygroundRide && !playerPhysics.isDancing && !playerPhysics.isMeditating && !isAutoWalking && !activeElevatorRide && !playerPhysics.ironManAutoLap && playerPhysics.freezeTimer <= 0 && playerPhysics.slipTimer <= 0;
 
       // 하늘 비행 탈것 (skyRide: 고도 3.4m+ 안전 비행) / 제트 아머 / 얼음 / 바나나 미끄러짐 처리
       if (playerPhysics.skyRide) {
@@ -14390,12 +14741,21 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         btnDescend.addEventListener('pointerleave', endDescend);
       }
       if (rideBarEl) {
+        const touchUI = isTouchUiMode();
+        if (btnDismount) {
+          const wantLabel = touchUI ? '내리기' : '내리기 (G)';
+          if (btnDismount.textContent !== wantLabel) btnDismount.textContent = wantLabel;
+        }
         if (playerPhysics.skyRide) {
           const sr = playerPhysics.skyRide;
           const maxT = sr.maxTimer || 45.0;
           const curT = Math.max(0, sr.timer);
           const tPct = Math.max(0, Math.min(100, (curT / maxT) * 100));
-          if (rideInfoEl) rideInfoEl.innerHTML = `${sr.label} · 고도 ${playerRig.position.y.toFixed(1)}m · ⏱️ <b>${curT.toFixed(1)}초</b>`;
+          if (rideInfoEl) {
+            rideInfoEl.innerHTML = touchUI
+              ? `${sr.label} · <b>${curT.toFixed(0)}초</b>`
+              : `${sr.label} · 고도 ${playerRig.position.y.toFixed(1)}m · ⏱️ <b>${curT.toFixed(1)}초</b>`;
+          }
           const timerWrap = document.getElementById('rideTimerWrap');
           const timerFill = document.getElementById('rideTimerFill');
           if (timerWrap && timerFill) {
@@ -14409,23 +14769,33 @@ Object.defineProperty(window, 'activePlaygroundRide', {
               timerFill.style.background = 'linear-gradient(90deg, #38bdf8, #22c55e)';
             }
           }
-          if (rideKeysEl) rideKeysEl.textContent = '[Space/▲] 상승 · [C/▼] 하강 · [G] 천공섬 착지';
+          if (rideKeysEl) rideKeysEl.textContent = touchUI ? '' : '[Space/▲] 상승 · [C/▼] 하강 · [G] 천공섬 착지';
           const touchArrows = document.getElementById('rideTouchArrows');
           if (touchArrows) touchArrows.style.display = 'flex';
         } else if (playerPhysics.ironManAutoLap) {
           const tWrap = document.getElementById('rideTimerWrap');
           if (tWrap) tWrap.style.display = 'none';
+          const touchArrows = document.getElementById('rideTouchArrows');
+          if (touchArrows) touchArrows.style.display = 'none';
           const lap = playerPhysics.ironManAutoLap;
           const pct = Math.min(100, Math.round((lap.traveled / (Math.PI * 2)) * 100));
           const thTag = (lap.theme && lap.theme.shortTag) || '⚡ 별빛 제트 슈트';
-          if (rideInfoEl) rideInfoEl.textContent = `${thTag} 비행 중 · ${pct}%`;
-          if (rideKeysEl) rideKeysEl.textContent = '[G] 언제든 착지';
+          if (rideInfoEl) rideInfoEl.textContent = `${thTag} · ${pct}%`;
+          if (rideKeysEl) rideKeysEl.textContent = touchUI ? '' : '[G] 언제든 착지';
         } else if (typeof activePlaygroundRide !== 'undefined' && activePlaygroundRide) {
-          const rideLabels = { slide: '🛝 미끄럼틀', seesaw: '⚖️ 시소', swing: '🎠 그네', chair: '📚 독서대 의자', tube: '🍩 치유의 도넛 튜브' };
-          if (rideInfoEl) rideInfoEl.textContent = `${rideLabels[activePlaygroundRide.type] || '🎡 놀이기구'} 이용 중`;
-          if (rideKeysEl) rideKeysEl.textContent = '[G] 언제든 내리기';
+          const tWrap = document.getElementById('rideTimerWrap');
+          if (tWrap) tWrap.style.display = 'none';
+          const touchArrows = document.getElementById('rideTouchArrows');
+          if (touchArrows) touchArrows.style.display = 'none';
+          const rideLabels = { slide: '🛝 미끄럼틀', seesaw: '⚖️ 시소', swing: '🎠 그네', chair: '📚 독서대', tube: '🍩 도넛 튜브' };
+          if (rideInfoEl) rideInfoEl.textContent = `${rideLabels[activePlaygroundRide.type] || '🎡 놀이기구'} 탑승 중`;
+          if (rideKeysEl) rideKeysEl.textContent = touchUI ? '' : '[G] 언제든 내리기';
+        } else {
+          const touchArrows = document.getElementById('rideTouchArrows');
+          if (touchArrows && touchArrows.style.display !== 'none') touchArrows.style.display = 'none';
         }
         rideBarEl.classList.toggle('active', isRidingAny);
+        document.body.classList.toggle('is-riding', isRidingAny);
       }
       const dockInteractBtn = document.getElementById('btnInteractAction');
       if (dockInteractBtn && dockInteractBtn.dataset.rideMode !== (isRidingAny ? '1' : '0')) {
@@ -14436,11 +14806,13 @@ Object.defineProperty(window, 'activePlaygroundRide', {
           : '<span class="kbd">G</span><span>대화·체험</span>';
       }
       const touchInteractBtn = document.getElementById('btnTouchInteract');
-      if (touchInteractBtn && touchInteractBtn.dataset.rideMode !== (isRidingAny ? '1' : '0')) {
-        touchInteractBtn.dataset.rideMode = isRidingAny ? '1' : '0';
+      const isWorryReady = (!isRidingAny && state.activeZone === 'worry' && (state.mission.worry || 0) >= 3);
+      const nextTouchState = isRidingAny ? 'ride' : (isWorryReady ? 'lantern' : 'default');
+      if (touchInteractBtn && touchInteractBtn.dataset.rideMode !== nextTouchState) {
+        touchInteractBtn.dataset.rideMode = nextTouchState;
         const lbl = touchInteractBtn.querySelector('.touch-pad-label');
-        if (lbl) lbl.textContent = isRidingAny ? '내리기' : '체험';
-        touchInteractBtn.classList.toggle('ctx-highlight', isRidingAny);
+        if (lbl) lbl.textContent = isRidingAny ? '내리기' : (isWorryReady ? '연등' : '체험');
+        touchInteractBtn.classList.toggle('ctx-highlight', isRidingAny || isWorryReady);
       }
 
       const statusPillEl = document.getElementById('trackStatusPill');
@@ -14785,8 +15157,12 @@ Object.defineProperty(window, 'activePlaygroundRide', {
           createMagicImpact(wt.mesh.position, '#34d399');
           if (state.mission.worry >= 3) {
             soundChime(659);
-            showToast('🏮 <b>[축하] 엉킨 걱정 털실 3개를 모두 풀었습니다!</b><br>벤치에서 <b>[소원 연등 날리기 (G)]</b> 버튼을 눌러 환상적인 연등 축제를 시작하세요!');
+            dismissedPromptZone = null;
             lastPromptZone = null;
+            lastPromptSig = '';
+            showToast(isTouchUiMode()
+              ? '🏮 <b>털실 3개 완료!</b> 벤치 앞에서 하단 <b>[소원 연등 날리기]</b> 또는 우측 <b>[연등]</b> 버튼을 눌러보세요!'
+              : '🏮 <b>[축하] 엉킨 걱정 털실 3개를 모두 풀었습니다!</b><br>벤치에서 <b>[소원 연등 날리기 (G)]</b> 버튼을 눌러 환상적인 연등 축제를 시작하세요!');
             if (typeof updateZonePrompt === 'function') updateZonePrompt();
           } else {
             showToast(`🌱 <b>털실 매듭 풀기 성공! (${state.mission.worry}/3)</b><br><small>3개를 모으면 밤하늘 소원 연등을 띄울 수 있어요!</small>`);
@@ -15566,16 +15942,17 @@ Object.defineProperty(window, 'activePlaygroundRide', {
     };
     function showToast(msg) {
       const box = document.getElementById('toastBox'), el = document.createElement('div');
-      const isPhoneMode = document.body.classList.contains('view-mode-phone');
-      const maxToasts = isPhoneMode ? 1 : 2;
+      const isCompact = isTouchUiMode() || window.innerHeight <= 540;
+      const maxToasts = isCompact ? 1 : 2;
       while (box.children.length >= maxToasts) box.removeChild(box.firstChild);
       el.className = 'toast';
-      el.innerHTML = `<div class="toast-body">${msg}</div><button type="button" class="toast-close" aria-label="알림 닫기">확인</button>`;
+      const cleanMsg = formatUiTextForDevice(msg);
+      el.innerHTML = `<div class="toast-body">${cleanMsg}</div><button type="button" class="toast-close" aria-label="알림 닫기">✕</button>`;
       const dismiss = () => { if (el.parentNode) el.remove(); };
       el.querySelector('.toast-close')?.addEventListener('click', (e) => { e.stopPropagation(); dismiss(); });
       el.addEventListener('click', dismiss);
       box.appendChild(el);
-      setTimeout(dismiss, isPhoneMode ? 5200 : 3600);
+      setTimeout(dismiss, isCompact ? 2600 : 3400);
     }
 
     const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -19561,6 +19938,11 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         try { localStorage.setItem(VIEW_MODE_STORAGE_KEY, next); } catch (_) {}
         if (typeof showToast === 'function') showToast(VIEW_MODE_META[next].toast);
         setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
+      }
+      if (typeof lastPromptZone !== 'undefined') {
+        lastPromptZone = null;
+        lastPromptSig = '';
+        if (typeof updateZonePrompt === 'function') updateZonePrompt();
       }
       return next;
     };
