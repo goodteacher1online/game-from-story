@@ -2060,6 +2060,34 @@
       .mc-slot { width: 38px !important; height: 34px !important; }
     }
 
+    /* =========================================
+       모바일 · 태블릿 쾌적 모드 (GPU 컴포지팅 블러 제거)
+       ========================================= */
+    body.perf-eco .module-bar,
+    body.perf-eco .hw-btn,
+    body.perf-eco .toast,
+    body.perf-eco .ride-control-bar,
+    body.perf-eco .ride-arrow-btn,
+    body.perf-eco .top-single-mission-bar,
+    body.perf-eco .story-tracker,
+    body.perf-eco .action-dock,
+    body.perf-eco .minimap-wrap,
+    body.perf-eco .top-settings-menu,
+    body.perf-eco .touch-pad-btn,
+    body.perf-eco .v-joy-zone,
+    body.perf-eco .v-look-zone,
+    body.perf-eco .chat-dock,
+    body.perf-eco .mc-hotbar,
+    body.perf-eco .modal-backdrop {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    body.perf-eco .module-bar,
+    body.perf-eco .hw-btn,
+    body.perf-eco .top-single-mission-bar {
+      background: rgba(246, 245, 240, 0.96);
+    }
+
 </style>
 </head>
 <body>
@@ -2168,6 +2196,10 @@
             <button type="button" class="settings-menu-item" id="btnToggleTouchUI" onclick="toggleTouchControlsUI()">
               <span>터치 조이스틱</span>
               <span class="settings-menu-badge" id="touchUIBadge">켜짐</span>
+            </button>
+            <button type="button" class="settings-menu-item" id="btnToggleGfxQuality" onclick="window.toggleGraphicsQuality()">
+              <span>그래픽 품질</span>
+              <span class="settings-menu-badge" id="gfxQualityBadge">자동</span>
             </button>
             <button type="button" class="settings-menu-item" id="btnSettingsFullscreen" onclick="closeTopSettingsMenu(); window.toggleFullscreen(event);">
               <span>전체화면 전환</span>
@@ -3547,7 +3579,7 @@
     window.updateMindScoreUI();
 
     // ==========================================
-    // 2. Three.js 씬 & 정제된 블룸 포스트프로세싱
+    // 2. Three.js 씬 & 기기별 적응형 그래픽 파이프라인 (PC 고화질 / 패드·모바일 쾌적 모드)
     // ==========================================
     const canvas = document.getElementById('webgl');
     const scene = new THREE.Scene();
@@ -3556,44 +3588,183 @@
     scene.background = new THREE.Color(state.todConfigs.day.bg);
     scene.fog = new THREE.FogExp2(state.todConfigs.day.fog, 0.0035);
 
+    function detectMobileOrTabletDevice() {
+      const ua = navigator.userAgent || '';
+      const isIpadOS = (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+      const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua);
+      const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const multiTouch = (navigator.maxTouchPoints || 0) > 1 && window.innerWidth <= 1366;
+      return isIpadOS || isMobileUA || coarse || multiTouch;
+    }
+
+    const isDefaultEcoDevice = detectMobileOrTabletDevice();
+    let savedGfxQuality = null;
+    try { savedGfxQuality = localStorage.getItem('inchan_gfx_quality'); } catch (_) {}
+    const initialPerfMode = (savedGfxQuality === 'eco' || savedGfxQuality === 'high')
+      ? savedGfxQuality
+      : (isDefaultEcoDevice ? 'eco' : 'high');
+
+    const perfConfig = window.perfConfig = {
+      mode: initialPerfMode,
+      isEco: initialPerfMode === 'eco',
+      shadowInterval: initialPerfMode === 'eco' ? 4 : 1,
+      minimapInterval: initialPerfMode === 'eco' ? 0.12 : 0.05,
+      zoneInterval: initialPerfMode === 'eco' ? 0.12 : 0.06,
+      particleScale: initialPerfMode === 'eco' ? 0.35 : 0.85
+    };
+
+    function getTargetPixelRatio() {
+      const raw = window.devicePixelRatio || 1;
+      if (perfConfig.isEco) {
+        return Math.min(raw, window.innerWidth <= 540 ? 1.15 : 1.25);
+      }
+      return Math.min(raw, 2);
+    }
+
     const camera = window.camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 450);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: perfConfig.isEco ? 'default' : 'high-performance'
+    });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(getTargetPixelRatio());
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = perfConfig.isEco ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = !perfConfig.isEco;
+    renderer.shadowMap.needsUpdate = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
 
-    const hemiLight = new THREE.HemisphereLight(state.todConfigs.day.hemiSky, state.todConfigs.day.hemiGround, 1.25);
+    const hemiLight = new THREE.HemisphereLight(
+      state.todConfigs.day.hemiSky,
+      state.todConfigs.day.hemiGround,
+      perfConfig.isEco ? 1.38 : 1.25
+    );
     scene.add(hemiLight);
 
     const sunLight = new THREE.DirectionalLight(state.todConfigs.day.sun, state.todConfigs.day.sunInt);
     sunLight.position.set(35, 52, 30);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.mapSize.set(perfConfig.isEco ? 512 : 2048, perfConfig.isEco ? 512 : 2048);
     sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 140;
     sunLight.shadow.camera.left = -45; sunLight.shadow.camera.right = 45;
     sunLight.shadow.camera.top = 45; sunLight.shadow.camera.bottom = -45;
     sunLight.shadow.bias = -0.0003;
     scene.add(sunLight);
 
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.36, 0.45, 0.85);
-    composer.addPass(bloomPass);
-    const pr = renderer.getPixelRatio();
-    composer.addPass(new SMAAPass(window.innerWidth * pr, window.innerHeight * pr)); // SMAA 안티앨리어싱
-    composer.addPass(new OutputPass());
+    // EffectComposer(Bloom + SMAA)는 고화질(PC) 모드에서만 지연 초기화하여 모바일 VRAM 및 다중 FBO 패스 원천 차단
+    let composer = null;
+    let bloomPass = null;
+    let smaaPass = null;
+    function ensureComposer() {
+      if (composer) return composer;
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.36, 0.45, 0.85);
+      composer.addPass(bloomPass);
+      const pr = renderer.getPixelRatio();
+      smaaPass = new SMAAPass(window.innerWidth * pr, window.innerHeight * pr);
+      composer.addPass(smaaPass);
+      composer.addPass(new OutputPass());
+      return composer;
+    }
+    if (!perfConfig.isEco) ensureComposer();
 
-    // HDRI 환경광(IBL) — 배경은 시간대 색상을 유지하고 조명/반사에만 사용
-    // r160엔 scene.environmentIntensity가 없어 재질별로 약하게 적용 (1.0이면 과노출)
+    // HDRI 환경광(IBL) — 6.3MB 파일이므로 고화질(PC) 모드에서만 온디맨드 로드 (모바일·패드 초기 로딩 및 메모리 절감)
+    let hdriTexture = null;
+    let hdriLoading = false;
     const dimEnv = (obj) => obj.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { if ('envMapIntensity' in m) m.envMapIntensity = 0.1; }); });
-    new RGBELoader().load('assets/hdr/royal_esplanade_2k.hdr', (hdrTex) => {
-      hdrTex.mapping = THREE.EquirectangularReflectionMapping;
-      scene.environment = hdrTex;
-      dimEnv(scene);
-    }, undefined, (e) => console.warn('HDRI 로드 실패', e));
+    function loadHdriIfNeeded() {
+      if (perfConfig.isEco || hdriTexture || hdriLoading) return;
+      hdriLoading = true;
+      new RGBELoader().load('assets/hdr/royal_esplanade_2k.hdr', (hdrTex) => {
+        hdriLoading = false;
+        hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+        hdriTexture = hdrTex;
+        if (!perfConfig.isEco) {
+          scene.environment = hdrTex;
+          dimEnv(scene);
+        }
+      }, undefined, (e) => {
+        hdriLoading = false;
+        console.warn('HDRI 로드 실패', e);
+      });
+    }
+    if (!perfConfig.isEco) loadHdriIfNeeded();
+
+    let scenePointLightsCache = null;
+    let perfTreeMeshesRef = null;
+    function syncGraphicsQualityUI() {
+      document.body.classList.toggle('perf-eco', perfConfig.isEco);
+      const badge = document.getElementById('gfxQualityBadge');
+      if (badge) badge.textContent = perfConfig.isEco ? '쾌적 (절전)' : '고화질';
+    }
+
+    window.applyGraphicsQuality = function(mode, savePref = false) {
+      const nextMode = (mode === 'high') ? 'high' : 'eco';
+      perfConfig.mode = nextMode;
+      perfConfig.isEco = (nextMode === 'eco');
+      perfConfig.shadowInterval = perfConfig.isEco ? 4 : 1;
+      perfConfig.minimapInterval = perfConfig.isEco ? 0.12 : 0.05;
+      perfConfig.zoneInterval = perfConfig.isEco ? 0.12 : 0.06;
+      perfConfig.particleScale = perfConfig.isEco ? 0.35 : 0.85;
+
+      if (savePref) {
+        try { localStorage.setItem('inchan_gfx_quality', nextMode); } catch (_) {}
+      }
+
+      const targetPr = getTargetPixelRatio();
+      renderer.setPixelRatio(targetPr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // 그림자 해상도 및 갱신 정책 전환
+      const nextShadowSize = perfConfig.isEco ? 512 : 2048;
+      if (sunLight.shadow.mapSize.x !== nextShadowSize) {
+        sunLight.shadow.mapSize.set(nextShadowSize, nextShadowSize);
+        if (sunLight.shadow.map) {
+          sunLight.shadow.map.dispose();
+          sunLight.shadow.map = null;
+        }
+      }
+      renderer.shadowMap.type = perfConfig.isEco ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = !perfConfig.isEco;
+      renderer.shadowMap.needsUpdate = true;
+
+      if (perfTreeMeshesRef) {
+        perfTreeMeshesRef.forEach(m => { if (m) m.castShadow = !perfConfig.isEco; });
+      }
+
+      if (perfConfig.isEco) {
+        scene.environment = null;
+        hemiLight.intensity = 1.38;
+      } else {
+        hemiLight.intensity = 1.25;
+        ensureComposer();
+        composer.setSize(window.innerWidth, window.innerHeight);
+        if (hdriTexture) {
+          scene.environment = hdriTexture;
+          dimEnv(scene);
+        } else {
+          loadHdriIfNeeded();
+        }
+        if (scenePointLightsCache) {
+          scenePointLightsCache.forEach(pl => { pl.visible = true; });
+        }
+      }
+      syncGraphicsQualityUI();
+    };
+
+    window.toggleGraphicsQuality = function() {
+      const next = perfConfig.isEco ? 'high' : 'eco';
+      window.applyGraphicsQuality(next, true);
+      if (typeof showToast === 'function') {
+        showToast(next === 'eco'
+          ? '⚡ <b>[쾌적 모드]</b> 패드·스마트폰 최적화(저발열·고프레임)를 켰습니다!'
+          : '✨ <b>[고화질 모드]</b> 블룸·고해상도 그림자·HDRI 환경광을 켰습니다!');
+      }
+    };
+    syncGraphicsQualityUI();
 
     // ==========================================
     // 3. 로블록스(Roblox) 스타일 스터드/블록 월드 & 5대 랜드마크
@@ -4473,9 +4644,10 @@
     gardenGroup.add(gardenFloor);
 
     const domeGeo = new THREE.SphereGeometry(6.2, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
-    const domeMat = new THREE.MeshPhysicalMaterial({
-      color: 0x93c5fd, transparent: true, opacity: 0.38,
-      roughness: 0.1, transmission: 0.85, thickness: 0.5
+    // MeshPhysicalMaterial(transmission)은 매 프레임 전체 씬을 이중 렌더링하므로 경량 반투명 유리 재질로 최적화
+    const domeMat = new THREE.MeshStandardMaterial({
+      color: 0x93c5fd, transparent: true, opacity: 0.28,
+      roughness: 0.12, metalness: 0.18, depthWrite: false
     });
     const glassDome = new THREE.Mesh(domeGeo, domeMat);
     glassDome.position.y = 0.2;
@@ -5166,6 +5338,7 @@
     ];
 
     const trees = [];
+    const treePlacements = [];
     let treeCount = 0;
     for (let attempt = 0; attempt < 250 && treeCount < 48; attempt++) {
       const ang = Math.random() * Math.PI * 2;
@@ -5182,20 +5355,64 @@
       }
       if (isOverlapping) continue;
 
-      const tg = new THREE.Group();
-      tg.position.set(tx, 0.1, tz);
       treeCount++;
-      tg.scale.setScalar(0.85 + Math.random() * 0.45);
-      const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.0, 0.7), new THREE.MeshStandardMaterial({ color: 0x6b4423 }));
-      trunk.position.y = 1.5; trunk.castShadow = true;
-      const leafColors = [0x4ade80, 0x22c55e, 0xfbbf24, 0x2dd4bf];
-      const leafMat = new THREE.MeshStandardMaterial({ color: leafColors[treeCount % 4], roughness: 0.65 });
-      const c1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 2.8), leafMat); c1.position.y = 3.4; c1.castShadow = true;
-      const c2 = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.3, 1.9), leafMat); c2.position.y = 4.6; c2.castShadow = true;
-      tg.add(trunk, c1, c2);
-      worldGroup.add(tg);
-      trees.push({ group: tg, seed: Math.random() * 10 });
+      const sc = 0.85 + Math.random() * 0.45;
+      treePlacements.push({ x: tx, z: tz, sc, colorIdx: treeCount % 4, seed: Math.random() * 10 });
     }
+
+    // 48그루 × 3메쉬(144 드로우콜) -> InstancedMesh 3개로 통합하여 모바일·패드 드로우콜 대폭 절감
+    const treeLeafColors = [0x4ade80, 0x22c55e, 0xfbbf24, 0x2dd4bf];
+    const treeTrunkInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.7, 3.0, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x6b4423 }),
+      treePlacements.length
+    );
+    const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
+    const treeLeaf1Inst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.8, 1.6, 2.8), treeLeafMat, treePlacements.length);
+    const treeLeaf2Inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 1.3, 1.9), treeLeafMat, treePlacements.length);
+    treeTrunkInst.castShadow = !perfConfig.isEco;
+    treeLeaf1Inst.castShadow = !perfConfig.isEco;
+    treeLeaf2Inst.castShadow = !perfConfig.isEco;
+    perfTreeMeshesRef = [treeTrunkInst, treeLeaf1Inst, treeLeaf2Inst];
+
+    const _treeDummy = new THREE.Object3D();
+    const _treeTmpColor = new THREE.Color();
+    treePlacements.forEach((tp, idx) => {
+      _treeTmpColor.setHex(treeLeafColors[tp.colorIdx]);
+      _treeDummy.rotation.set(0, 0, 0);
+      _treeDummy.scale.setScalar(tp.sc);
+
+      _treeDummy.position.set(tp.x, 0.1 + 1.5 * tp.sc, tp.z);
+      _treeDummy.updateMatrix();
+      treeTrunkInst.setMatrixAt(idx, _treeDummy.matrix);
+
+      _treeDummy.position.set(tp.x, 0.1 + 3.4 * tp.sc, tp.z);
+      _treeDummy.updateMatrix();
+      treeLeaf1Inst.setMatrixAt(idx, _treeDummy.matrix);
+      treeLeaf1Inst.setColorAt(idx, _treeTmpColor);
+
+      _treeDummy.position.set(tp.x, 0.1 + 4.6 * tp.sc, tp.z);
+      _treeDummy.updateMatrix();
+      treeLeaf2Inst.setMatrixAt(idx, _treeDummy.matrix);
+      treeLeaf2Inst.setColorAt(idx, _treeTmpColor);
+
+      // 기존 충돌 판정 및 window.trees 호환 구조 유지
+      trees.push({
+        group: {
+          position: new THREE.Vector3(tp.x, 0.1, tp.z),
+          scale: new THREE.Vector3(tp.sc, tp.sc, tp.sc),
+          rotation: { z: 0 }
+        },
+        seed: tp.seed,
+        sc: tp.sc
+      });
+    });
+    treeTrunkInst.instanceMatrix.needsUpdate = true;
+    treeLeaf1Inst.instanceMatrix.needsUpdate = true;
+    treeLeaf2Inst.instanceMatrix.needsUpdate = true;
+    if (treeLeaf1Inst.instanceColor) treeLeaf1Inst.instanceColor.needsUpdate = true;
+    if (treeLeaf2Inst.instanceColor) treeLeaf2Inst.instanceColor.needsUpdate = true;
+    worldGroup.add(treeTrunkInst, treeLeaf1Inst, treeLeaf2Inst);
 
     // 반딧불이 & 밤하늘 은하수 별빛
     const ffGeo = new THREE.BufferGeometry();
@@ -6759,16 +6976,16 @@
       if (typeof triggerHaptic === 'function') triggerHaptic('heavy');
     }
 
-    // 컨페티(축하 꽃가루 폭죽) 시스템
+    // 컨페티(축하 꽃가루 폭죽) 시스템 — 공유 Geometry/Material 풀로 GC·드로우 스터터링 방지
     const confettiParticles = [];
+    const _confettiGeo = new THREE.BoxGeometry(0.18, 0.18, 0.04);
+    const _confettiMats = [0xef4444, 0xf59e0b, 0x10b981, 0x3b82f6, 0xa855f7, 0xec4899, 0xfbbf24]
+      .map(c => new THREE.MeshBasicMaterial({ color: c }));
     function spawnConfetti(pos) {
       soundObbyGoal();
-      const colors = [0xef4444, 0xf59e0b, 0x10b981, 0x3b82f6, 0xa855f7, 0xec4899, 0xfbbf24];
-      for (let i = 0; i < 48; i++) {
-        const cMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, 0.18, 0.04),
-          new THREE.MeshBasicMaterial({ color: colors[i % colors.length] })
-        );
+      const count = perfConfig.isEco ? 20 : 48;
+      for (let i = 0; i < count; i++) {
+        const cMesh = new THREE.Mesh(_confettiGeo, _confettiMats[i % _confettiMats.length]);
         cMesh.position.copy(pos);
         scene.add(cMesh);
         const theta = Math.random() * Math.PI * 2;
@@ -8367,7 +8584,8 @@
       goalBannerSprite.sprite.position.set(52, 3.8, side === 'north' ? 9.0 : 24.0);
       goalBannerSprite.sprite.visible = true;
 
-      for (let i = 0; i < 90; i++) {
+      const fwCount = perfConfig.isEco ? 36 : 90;
+      for (let i = 0; i < fwCount; i++) {
         const mat = new THREE.MeshBasicMaterial({ color: fwColors[i % fwColors.length], transparent: true, opacity: 1.0 });
         const fm = new THREE.Mesh(fwGeo, mat);
         fm.position.copy(origin);
@@ -9393,18 +9611,23 @@ Object.defineProperty(window, 'activePlaygroundRide', {
     // 🌊 [초대형 몰보라 대폭발 파티클 풀 & 다이내믹 시네마틱]
     window.waterMegaSplashes = [];
     window.beachSplashCamTimer = 0;
+    const _sharedWaterDropGeo = new THREE.DodecahedronGeometry(0.2);
 
-        // 💦 튜브 탑승 시 시원하게 튀는 미니 물방울 스프레이 풀
+    // 💦 튜브 탑승 시 시원하게 튀는 미니 물방울 스프레이 풀
     function spawnMiniWaterSpray(x, z) {
       if (!window.waterMegaSplashes) window.waterMegaSplashes = [];
-      if (window.waterMegaSplashes.length > 300) return;
-      const sprayMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.85 });
-      for (let i = 0; i < 3; i++) {
-        const drop = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12), sprayMat);
+      const maxPool = perfConfig.isEco ? 90 : 240;
+      if (window.waterMegaSplashes.length > maxPool) return;
+      const sprayCount = perfConfig.isEco ? 2 : 3;
+      for (let i = 0; i < sprayCount; i++) {
+        const sprayMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.85 });
+        const drop = new THREE.Mesh(_sharedWaterDropGeo, sprayMat);
+        drop.scale.setScalar(0.6);
         drop.position.set(x + (Math.random() - 0.5) * 0.8, 0.42, z + (Math.random() - 0.5) * 0.8);
         worldGroup.add(drop);
         window.waterMegaSplashes.push({
           mesh: drop,
+          sharedGeo: true,
           vx: (Math.random() - 0.5) * 2.2,
           vy: 2.2 + Math.random() * 3.2,
           vz: (Math.random() - 0.5) * 2.2,
@@ -9418,24 +9641,22 @@ Object.defineProperty(window, 'activePlaygroundRide', {
 
     function spawnMegaWaterSplash(cx, cz) {
       const splashColors = [0x38bdf8, 0x0284c7, 0x0ea5e9, 0x7dd3fc, 0xbae6fd, 0xffffff];
-      for (let i = 0; i < 280; i++) {
+      const count = perfConfig.isEco ? 72 : 160;
+      for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 4.0 + Math.random() * 16.0;
         const col = splashColors[Math.floor(Math.random() * splashColors.length)];
-        const sz = 0.12 + Math.random() * 0.28;
-        const dropGeo = new THREE.DodecahedronGeometry(sz);
-        const dropMat = new THREE.MeshStandardMaterial({
-          color: col,
-          roughness: 0.1,
-          metalness: 0.2,
-          transparent: true,
-          opacity: 0.95
-        });
-        const drop = new THREE.Mesh(dropGeo, dropMat);
+        const sz = 0.6 + Math.random() * 1.3;
+        const dropMat = perfConfig.isEco
+          ? new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92 })
+          : new THREE.MeshStandardMaterial({ color: col, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.95 });
+        const drop = new THREE.Mesh(_sharedWaterDropGeo, dropMat);
+        drop.scale.setScalar(sz);
         drop.position.set(cx + Math.cos(ang) * 0.6, 0.5 + Math.random() * 0.6, cz + Math.sin(ang) * 0.6);
         worldGroup.add(drop);
         window.waterMegaSplashes.push({
           mesh: drop,
+          sharedGeo: true,
           vx: Math.cos(ang) * spd * (0.4 + Math.random() * 0.8),
           vy: 8.0 + Math.random() * 18.0,
           vz: Math.sin(ang) * spd * (0.4 + Math.random() * 0.8),
@@ -9682,11 +9903,13 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       runningTrackGroup.add(railRing);
     });
     const postGeo = new THREE.CylinderGeometry(0.11, 0.13, 1.35, 8);
+    const postInst = new THREE.InstancedMesh(postGeo, postMat, 48);
+    const _postDummy = new THREE.Object3D();
     for (let pi = 0; pi < 48; pi++) {
       const pAng = (pi / 48) * Math.PI * 2;
-      const pMesh = new THREE.Mesh(postGeo, postMat);
-      pMesh.position.set(Math.cos(pAng) * GUARD_RADIUS, 0.68, Math.sin(pAng) * GUARD_RADIUS);
-      runningTrackGroup.add(pMesh);
+      _postDummy.position.set(Math.cos(pAng) * GUARD_RADIUS, 0.68, Math.sin(pAng) * GUARD_RADIUS);
+      _postDummy.updateMatrix();
+      postInst.setMatrixAt(pi, _postDummy.matrix);
       if (pi % 6 === 0) {
         const dirSign = makeChatBubbleSprite('➡️ 달리는 방향');
         dirSign.sprite.scale.set(2.4, 0.72, 1);
@@ -9694,6 +9917,8 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         runningTrackGroup.add(dirSign.sprite);
       }
     }
+    postInst.instanceMatrix.needsUpdate = true;
+    runningTrackGroup.add(postInst);
 
     // 3) 남동쪽 3레인 트랙 스타트/골인 아치 게이트 (각도 Math.PI * 0.25 -> x: 64.7, z: 64.7)
     const startArchAngle = Math.PI * 0.25;
@@ -10953,23 +11178,27 @@ Object.defineProperty(window, 'activePlaygroundRide', {
     // [화 정화 스펙터클 이벤트] 모닥불 불꽃 파티클 비산 (Disperse Fire Particles)
     // ==========================================
     const fireDisperseParticles = [];
+    const _fireDodecaGeo = new THREE.DodecahedronGeometry(0.32);
+    const _fireBoxGeo = new THREE.BoxGeometry(0.32, 0.32, 0.32);
     function triggerCampfireDisperse() {
       initAudio();
       soundQuestComplete();
       const fireCenter = new THREE.Vector3(0, 1.2, 52);
       const colors = ['#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#3b82f6', '#10b981', '#fde047', '#ffffff'];
 
-      // 120개의 환상적인 무지개/황금 불꽃 나비 파티클 생성
-      for (let i = 0; i < 120; i++) {
+      // 무지개/황금 불꽃 나비 파티클 생성 (공유 지오메트리 + 모바일 수량 최적화)
+      const fCount = perfConfig.isEco ? 45 : 96;
+      for (let i = 0; i < fCount; i++) {
         const col = colors[i % colors.length];
-        const sz = 0.22 + Math.random() * 0.32;
-        const geo = Math.random() > 0.5 ? new THREE.DodecahedronGeometry(sz) : new THREE.BoxGeometry(sz, sz, sz);
+        const sz = 0.7 + Math.random() * 1.0;
+        const geo = (i % 2 === 0) ? _fireDodecaGeo : _fireBoxGeo;
         const mat = new THREE.MeshBasicMaterial({
           color: new THREE.Color(col),
           transparent: true,
           opacity: 0.95
         });
         const mesh = new THREE.Mesh(geo, mat);
+        mesh.scale.setScalar(sz);
         mesh.position.copy(fireCenter);
         mesh.position.x += (Math.random() - 0.5) * 1.6;
         mesh.position.y += Math.random() * 0.8;
@@ -11008,6 +11237,8 @@ Object.defineProperty(window, 'activePlaygroundRide', {
     let fearRespawnTimeout = null;
     const fearPulseRings = [];
     const fearFireflies = [];
+    const _ffOctaGeo = new THREE.OctahedronGeometry(0.22, 0);
+    const _ffSphereGeo = new THREE.SphereGeometry(0.16, 8, 8);
 
     function clearFearCelebrationEffects() {
       for (let i = fearPulseRings.length - 1; i >= 0; i--) {
@@ -11020,7 +11251,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       for (let i = fearFireflies.length - 1; i >= 0; i--) {
         const ff = fearFireflies[i];
         worldGroup.remove(ff.mesh);
-        if (ff.mesh.geometry) ff.mesh.geometry.dispose();
+        if (!ff.sharedGeo && ff.mesh.geometry) ff.mesh.geometry.dispose();
         if (ff.mesh.material) ff.mesh.material.dispose();
         fearFireflies.splice(i, 1);
       }
@@ -11104,9 +11335,10 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       shadowWallMat.color.setHex(0xfde68a);
 
       const fireflyColors = [0xfef08a, 0xfbbf24, 0xfde68a, 0xffffff, 0xbae6fd];
-      for (let i = 0; i < 80; i++) {
-        const sz = 0.14 + Math.random() * 0.16;
-        const fGeo = (i % 2 === 0) ? new THREE.OctahedronGeometry(sz, 0) : new THREE.SphereGeometry(sz * 0.75, 8, 8);
+      const ffCount = perfConfig.isEco ? 32 : 72;
+      for (let i = 0; i < ffCount; i++) {
+        const sz = 0.65 + Math.random() * 0.75;
+        const fGeo = (i % 2 === 0) ? _ffOctaGeo : _ffSphereGeo;
         const fMat = new THREE.MeshBasicMaterial({
           color: fireflyColors[i % fireflyColors.length],
           transparent: true,
@@ -11115,7 +11347,8 @@ Object.defineProperty(window, 'activePlaygroundRide', {
           depthWrite: false
         });
         const fMesh = new THREE.Mesh(fGeo, fMat);
-        const nearWall = (i < 42);
+        fMesh.scale.setScalar(sz);
+        const nearWall = (i < Math.floor(ffCount * 0.52));
         const bx = nearWall ? (-52 + (Math.random() - 0.5) * 11) : (-46 + (Math.random() - 0.5) * 13);
         const bz = nearWall ? (-52 + (Math.random() - 0.5) * 11) : (-46 + (Math.random() - 0.5) * 13);
         const by = nearWall ? (1.0 + Math.random() * 6.5) : (1.5 + Math.random() * 8.0);
@@ -11123,6 +11356,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         worldGroup.add(fMesh);
         fearFireflies.push({
           mesh: fMesh,
+          sharedGeo: true,
           baseX: bx,
           baseZ: bz,
           velY: 0.65 + Math.random() * 1.45,
@@ -11376,26 +11610,26 @@ Object.defineProperty(window, 'activePlaygroundRide', {
     // 10. 미니맵 레이더 & 구역 안내 & 메인 렌더 루프
     // ==========================================
     const mmCtx = document.getElementById('minimapCanvas').getContext('2d');
-    function drawMinimap(time) {
-      const w = 126, h = 126, cx = 63, cy = 63, sc = 0.54;
-      mmCtx.clearRect(0, 0, w, h);
+    // 미니맵 정적 배경(외곽 원, 달리기 트랙, 그리드, 테마파크 이모지 10개)은 오프스크린 캔버스에 1회만 캐싱
+    let minimapStaticCache = null;
+    function getMinimapStaticCache() {
+      if (minimapStaticCache) return minimapStaticCache;
+      const c = document.createElement('canvas');
+      c.width = 126; c.height = 126;
+      const ctx = c.getContext('2d');
+      const cx = 63, cy = 63, sc = 0.54;
 
-      // 섬 전체 외곽 경계 원 (R = 100 * 0.54 = 54)
-      mmCtx.strokeStyle = 'rgba(24, 24, 27, 0.16)'; mmCtx.lineWidth = 1;
-      mmCtx.beginPath(); mmCtx.arc(cx, cy, 100 * sc, 0, Math.PI * 2); mmCtx.stroke();
+      ctx.strokeStyle = 'rgba(24, 24, 27, 0.16)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, 100 * sc, 0, Math.PI * 2); ctx.stroke();
 
-      // 최외곽 달리기 트랙 표시 (R = 91.5 * 0.54 = 49.4)
-      mmCtx.strokeStyle = 'rgba(215, 25, 33, 0.36)'; mmCtx.lineWidth = 3.2;
-      mmCtx.beginPath(); mmCtx.arc(cx, cy, TRACK_RADIUS * sc, 0, Math.PI * 2); mmCtx.stroke();
+      ctx.strokeStyle = 'rgba(215, 25, 33, 0.36)'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(cx, cy, TRACK_RADIUS * sc, 0, Math.PI * 2); ctx.stroke();
 
-      // 레이더 동심원 그리드
-      mmCtx.strokeStyle = 'rgba(24, 24, 27, 0.08)'; mmCtx.lineWidth = 1;
-      [16, 32].forEach(r => { mmCtx.beginPath(); mmCtx.arc(cx, cy, r, 0, Math.PI * 2); mmCtx.stroke(); });
+      ctx.strokeStyle = 'rgba(24, 24, 27, 0.08)'; ctx.lineWidth = 1;
+      [16, 32].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); });
 
-      // 섬 중앙 마음 광주리
-      mmCtx.fillStyle = '#f59e0b'; mmCtx.beginPath(); mmCtx.arc(cx, cy, 3, 0, Math.PI * 2); mmCtx.fill();
+      ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
 
-      // 5대 힐링 테마파크 + 설렘이 & 엄마 & 로봇 & 무대 아이콘 렌더링
       const themeParks = [
         { emoji: '🐾', x: -18, z: -22 },
         { emoji: '🌺', x: -26, z: 26 },
@@ -11408,11 +11642,19 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         { emoji: '🎤', x: 52, z: -32 },
         { emoji: '🏁', x: 64.7, z: 64.7 }
       ];
-      mmCtx.font = '9px sans-serif'; mmCtx.textAlign = 'center'; mmCtx.textBaseline = 'middle';
+      ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       themeParks.forEach(tp => {
-        const tx = cx + tp.x * sc, ty = cy + tp.z * sc;
-        mmCtx.fillText(tp.emoji, tx, ty);
+        ctx.fillText(tp.emoji, cx + tp.x * sc, cy + tp.z * sc);
       });
+      minimapStaticCache = c;
+      return c;
+    }
+
+    function drawMinimap(time) {
+      const w = 126, h = 126, cx = 63, cy = 63, sc = 0.54;
+      mmCtx.clearRect(0, 0, w, h);
+      mmCtx.drawImage(getMinimapStaticCache(), 0, 0);
+      mmCtx.textAlign = 'center'; mmCtx.textBaseline = 'middle';
 
       // 5대 감정 손님 랜드마크 렌더링 (고유 이모지 & 펄스 애니메이션)
       const guestEmojis = { joy: '🌟', sad: '💧', anger: '🔥', fear: '🕯️', worry: '🧶' };
@@ -11485,17 +11727,26 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       return '';
     }
 
+    const _interactZonesSet = new Set(['board', 'mom', 'flutter', 'robot', 'stage', 'soccer', 'track', 'zoo', 'garden', 'beach', 'playground', 'playground_slide', 'playground_seesaw', 'playground_swing', 'library', 'worry', 'sad', 'lhElevator', 'lhDeck']);
+    let _lastHighlightZone = '__init__';
+    let _cachedHighlightBtns = null;
     function syncZoneActionHighlight(zone) {
-      const btnBreathDock = document.getElementById('btnBreatheWind');
-      const btnTouchBreath = document.getElementById('btnTouchBreath');
-      const btnTouchMagic = document.getElementById('btnTouchMagic');
-      const btnTouchInteract = document.getElementById('btnTouchInteract');
+      if (zone === _lastHighlightZone) return;
+      _lastHighlightZone = zone;
+      if (!_cachedHighlightBtns) {
+        _cachedHighlightBtns = {
+          btnBreathDock: document.getElementById('btnBreatheWind'),
+          btnTouchBreath: document.getElementById('btnTouchBreath'),
+          btnTouchMagic: document.getElementById('btnTouchMagic'),
+          btnTouchInteract: document.getElementById('btnTouchInteract')
+        };
+      }
+      const { btnBreathDock, btnTouchBreath, btnTouchMagic, btnTouchInteract } = _cachedHighlightBtns;
       if (btnBreathDock) btnBreathDock.classList.toggle('highlight-pulse', zone === 'anger');
       if (btnTouchBreath) btnTouchBreath.classList.toggle('ctx-highlight', zone === 'anger');
       if (btnTouchMagic) btnTouchMagic.classList.toggle('ctx-highlight', zone === 'fear');
-      const interactZones = new Set(['board', 'mom', 'flutter', 'robot', 'stage', 'soccer', 'track', 'zoo', 'garden', 'beach', 'playground', 'playground_slide', 'playground_seesaw', 'playground_swing', 'library', 'worry', 'sad', 'lhElevator', 'lhDeck']);
       if (btnTouchInteract) {
-        btnTouchInteract.classList.toggle('ctx-highlight', !!zone && (interactZones.has(zone) || zone.startsWith('friend:') || zone.startsWith('peer:')));
+        btnTouchInteract.classList.toggle('ctx-highlight', !!zone && (_interactZonesSet.has(zone) || zone.startsWith('friend:') || zone.startsWith('peer:')));
       }
     }
 
@@ -12413,13 +12664,33 @@ Object.defineProperty(window, 'activePlaygroundRide', {
       }
     });
 
+    let _lastModalRenderTs = 0;
+    let _shadowFrameCounter = 0;
+    let _minimapAccum = 0;
+    let _zonePromptAccum = 0;
+    let _lightCullAccum = 0;
+    const _lightWorldPos = new THREE.Vector3();
+
     function animate() {
       requestAnimationFrame(animate);
       if (isAppHidden) return; // 탭/앱 비활성화 시 렌더링 스킵 -> 배터리 절전 및 발열 원천 차단
+
+      // 전체화면 모달(캐릭터 커스터마이징 등)이 열려 있을 때는 메인 3D 씬을 저속 절전 렌더링(이중 WebGL 부하 차단)
+      if (document.body.classList.contains('modal-open')) {
+        const nowTs = performance.now();
+        const modalInterval = perfConfig.isEco ? 250 : 100;
+        if (nowTs - _lastModalRenderTs < modalInterval) return;
+        _lastModalRenderTs = nowTs;
+        clock.getDelta();
+        if (!perfConfig.isEco && composer) composer.render();
+        else renderer.render(scene, camera);
+        return;
+      }
+
       const dt = Math.min(clock.getDelta(), 0.1), time = clock.getElapsedTime();
       // avatarMixer removed
 
-      trees.forEach(t => { t.group.rotation.z = Math.sin(time * 1.8 + t.seed) * 0.03; });
+      // InstancedMesh로 통합된 나무 48그루는 eco 모드에서 정적 유지(드로우콜 144->3 & CPU 행렬 연산 0)
       miniIslands.forEach(m => {
         m.group.position.y = m.baseY + Math.sin(time * 0.7 + m.phase) * 0.45;
       });
@@ -13549,6 +13820,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         fp.mesh.scale.setScalar(Math.max(0.01, fp.life * 1.2));
         if (fp.life <= 0 || fp.mesh.position.y > 60.0) {
           worldGroup.remove(fp.mesh);
+          if (fp.mesh.material) fp.mesh.material.dispose();
           fireDisperseParticles.splice(i, 1);
         }
       }
@@ -13584,7 +13856,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         ff.mesh.material.opacity = Math.max(0, ff.life * 0.95);
         if (ff.life <= 0) {
           worldGroup.remove(ff.mesh);
-          if (ff.mesh.geometry) ff.mesh.geometry.dispose();
+          if (!ff.sharedGeo && ff.mesh.geometry) ff.mesh.geometry.dispose();
           if (ff.mesh.material) ff.mesh.material.dispose();
           fearFireflies.splice(i, 1);
         }
@@ -13619,7 +13891,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
           sp.mesh.material.opacity = Math.max(0, sp.life / 2.2);
           if (sp.life <= 0 || sp.mesh.position.y < -1.0) {
             worldGroup.remove(sp.mesh);
-            if (sp.mesh.geometry) sp.mesh.geometry.dispose();
+            if (!sp.sharedGeo && sp.mesh.geometry) sp.mesh.geometry.dispose();
             if (sp.mesh.material) sp.mesh.material.dispose();
             window.waterMegaSplashes.splice(i, 1);
           }
@@ -15214,8 +15486,44 @@ Object.defineProperty(window, 'activePlaygroundRide', {
         }
       }
 
-            drawMinimap(time); updateZonePrompt();
-      composer.render();
+      // 미니맵 · 구역 판정 스로틀링 (매 프레임 2D 캔버스 이모지 재렌더링 및 DOM 조회 제거)
+      _minimapAccum += dt;
+      if (_minimapAccum >= perfConfig.minimapInterval) {
+        _minimapAccum = 0;
+        drawMinimap(time);
+      }
+      _zonePromptAccum += dt;
+      if (_zonePromptAccum >= perfConfig.zoneInterval) {
+        _zonePromptAccum = 0;
+        updateZonePrompt();
+      }
+
+      // 쾌적(모바일·패드) 모드: 원거리 PointLight 자동 컬링 + 그림자 맵 4프레임 간헐 갱신
+      if (perfConfig.isEco) {
+        _lightCullAccum += dt;
+        if (_lightCullAccum >= 0.4) {
+          _lightCullAccum = 0;
+          if (!scenePointLightsCache) {
+            scenePointLightsCache = [];
+            scene.traverse(obj => { if (obj.isPointLight) scenePointLightsCache.push(obj); });
+          }
+          const px = playerRig.position.x, pz = playerRig.position.z;
+          for (let li = 0; li < scenePointLightsCache.length; li++) {
+            const pl = scenePointLightsCache[li];
+            pl.getWorldPosition(_lightWorldPos);
+            const dx = _lightWorldPos.x - px, dz = _lightWorldPos.z - pz;
+            pl.visible = (dx * dx + dz * dz) < 1764; // 42m 이내만 활성
+          }
+        }
+        _shadowFrameCounter = (_shadowFrameCounter + 1) % perfConfig.shadowInterval;
+        if (_shadowFrameCounter === 0) {
+          renderer.shadowMap.needsUpdate = true;
+        }
+        renderer.render(scene, camera);
+      } else {
+        if (composer) composer.render();
+        else renderer.render(scene, camera);
+      }
     }
 
     // ==========================================
@@ -16053,7 +16361,7 @@ Object.defineProperty(window, 'activePlaygroundRide', {
 
       robloxPreviewRenderer = new THREE.WebGLRenderer({ canvas: pCanvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
       robloxPreviewRenderer.setSize(220, 220);
-      robloxPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      robloxPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, perfConfig.isEco ? 1.25 : 2));
 
       const ambLight = new THREE.AmbientLight(0xffffff, 1.55);
       const dirLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
@@ -18438,8 +18746,9 @@ Object.defineProperty(window, 'activePlaygroundRide', {
     function handleScreenResize() {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(getTargetPixelRatio());
       renderer.setSize(window.innerWidth, window.innerHeight);
-      composer.setSize(window.innerWidth, window.innerHeight);
+      if (composer) composer.setSize(window.innerWidth, window.innerHeight);
     }
     window.addEventListener('resize', handleScreenResize);
     window.addEventListener('orientationchange', () => {
